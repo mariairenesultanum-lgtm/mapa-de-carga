@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mapa de carga · Além Mar</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#1C6B3C">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plano de estiva de bordo, direto, para quem está no cais com o celular na mão
+   IDEA: o plano de carga do barco — busca o cliente, o barco acende onde está a carga
+   PICTURE: silhueta do ALRO vista de cima, com as 5 áreas + "fora do mapa", números por área
+   COLOUR and TYPE: paleta oficial Além Mar (verde #1C6B3C predominante, laranja #E8711C só em destaque); Montserrat + Open Sans
+   LAYOUT: barra de busca no topo, barco grande, plano de retirada abaixo; abas por local/pallet */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1a14);--ink:light-dark(#1A1A1A,#e9f2ec);--mute:light-dark(#5a6660,#9fb2a6);--sea:#1C6B3C;--deep:light-dark(#144D2B,#cde9d6);--gtx:light-dark(#1C6B3C,#7fcf9b);--sea2:light-dark(#E8F4ED,#16291e);--line:light-dark(#d3e5da,#264232);--sig:#E8711C;--sigs:light-dark(#FDF0E6,#3a2414);--card:light-dark(#fff,#132219)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Open Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.big{font-family:Montserrat,Arial,sans-serif;font-weight:700;line-height:1.1;margin:0}
+.top{background:var(--sea);color:#fff;padding:18px max(4vw,16px) 22px;border-bottom:4px solid var(--sig)}
+.brand{display:flex;align-items:center;gap:12px;margin-bottom:14px}.brand img{height:44px;width:auto;display:block}.brand .wm{font:700 18px Montserrat,Arial,sans-serif;letter-spacing:.2px}.brand .wm small{display:block;font:400 12px "Open Sans",sans-serif;color:#cfe6d7}
+.top h1{font-size:clamp(26px,4.4vw,40px)}
+.top p{margin:6px 0 14px;color:#cfe6d7;font-size:15px}
+.srch{display:flex;gap:8px;max-width:760px}
+.srch input{flex:1;font:16px "Open Sans",sans-serif;padding:13px 14px;border-radius:10px;border:0;background:#fff;color:#10201f;min-height:48px}
+.srch input:focus{outline:3px solid var(--sig)}
+.tabs{display:flex;gap:6px;margin-top:14px;flex-wrap:wrap}
+.tabs button{font:600 14px Montserrat,sans-serif;padding:10px 16px;min-height:44px;border-radius:999px;border:1px solid #5d9a73;background:transparent;color:#e6f3ea;cursor:pointer}
+.tabs button[aria-pressed=true]{background:#fff;color:var(--sea);border-color:#fff}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--sig);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:22px max(4vw,16px) 48px}
+.grid{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:28px;align-items:start}
+.list{border:1px solid var(--line);border-radius:12px;max-height:78vh;overflow:auto;background:var(--card)}
+.list button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;width:100%;text-align:left;padding:11px 14px;border:0;border-bottom:1px solid var(--line);background:none;color:inherit;font:inherit;cursor:pointer;min-height:48px}
+.list button:hover{background:var(--sea2)}
+.list button[aria-current=true]{background:var(--sigs);box-shadow:inset 4px 0 0 var(--sig)}
+.list b{font-weight:600;font-size:15px}.list small{color:var(--mute);font-size:13px;grid-column:1}
+.list .n{grid-row:1/3;grid-column:2;align-self:center;font:700 19px Montserrat,sans-serif;color:var(--gtx);text-align:right;white-space:nowrap}
+.hd{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;justify-content:space-between}
+.hd h2{font-size:clamp(28px,4vw,40px)}
+.kp{display:flex;gap:22px;flex-wrap:wrap;margin:6px 0 4px}
+.kp div{font-size:13px;color:var(--mute)}.kp .big{display:block;font-size:30px;color:var(--gtx)}
+.ship{margin:12px 0 6px;background:var(--sea2);border-radius:14px;padding:10px}
+.ship svg{width:100%;height:auto;display:block}
+.chips{display:none}
+@media(max-width:600px){.chips{display:flex;flex-wrap:wrap;gap:6px;padding:8px 6px 0;font-size:14px}.chips span{background:var(--sea);color:#fff;border-radius:999px;padding:3px 10px}.zl{font-size:20px}.zn{font-size:36px}}
+.cap{font-size:13px;color:var(--mute);margin:0 0 18px}
+.hull{fill:light-dark(#d2e8da,#0b1f13);stroke:light-dark(#8fb8a0,#2f5a40);stroke-width:2}
+.zone{fill:light-dark(#fff,#16291e);stroke:light-dark(#a9c9b5,#2f5a40);stroke-width:1.5}
+.zone.on{fill:#1C6B3C;stroke:#144D2B}
+.zl{font:600 13px Montserrat,sans-serif;fill:light-dark(#40524f,#a9bebb)}
+.zn{font:700 22px Montserrat,sans-serif;fill:light-dark(#10201f,#e7f0ee)}
+.on+text,.on+text+text{fill:#fff}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.btn{font:700 14px Montserrat,sans-serif;padding:10px 14px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:inherit;cursor:pointer}
+.btn.pri{background:var(--sig);color:#fff;border-color:var(--sig)}
+.stop{border:1px solid var(--line);border-radius:12px;margin:0 0 12px;background:var(--card);overflow:hidden}
+.stop h3{font-size:18px;color:var(--deep);padding:10px 14px;background:var(--sea2);display:flex;justify-content:space-between;gap:10px}
+.row{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 14px;border-top:1px solid var(--line)}
+.row input{width:24px;height:24px;accent-color:var(--sea)}
+.row .v{font:700 21px Montserrat,sans-serif;color:var(--gtx);white-space:nowrap;text-align:right}
+.row small{display:block;color:var(--mute);font-size:13px}
+.row.done{opacity:.45}.row.done .v{text-decoration:line-through}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--sea);color:#fff;margin-left:6px;vertical-align:1px}
+.tag.w{background:var(--sig)}
+.note{border-left:4px solid var(--sig);background:var(--sigs);padding:12px 14px;border-radius:6px;font-size:15px;margin:16px 0}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
+.pc{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:12px 14px}
+.pc h3{font-size:19px;color:var(--deep);display:flex;justify-content:space-between}
+.pc p{margin:2px 0 8px;color:var(--mute);font-size:13px}
+.pc table{width:100%;border-collapse:collapse;font-size:14px}
+.pc td{padding:4px 0;border-top:1px solid var(--line)}.pc td:last-child{text-align:right;font-weight:600;white-space:nowrap}
+.pc a{color:inherit;text-decoration-color:var(--sig);cursor:pointer}
+.sec{margin:26px 0 10px;font-size:26px;color:var(--deep)}
+.empty{color:var(--mute);padding:30px 0}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--sea);color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.s{opacity:1}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}.list{max-height:42vh}}
+@media(max-width:600px){.row{grid-template-columns:36px minmax(0,1fr) auto;padding:10px}.kp .big{font-size:28px}}
+.trip{display:flex;align-items:center;gap:10px;margin:12px 0 2px;flex-wrap:wrap}
+.trip label{font:600 13px Montserrat,sans-serif;color:#cfe6d7}
+.trip select{font:700 16px Montserrat,sans-serif;padding:10px 38px 10px 14px;min-height:46px;border-radius:10px;border:0;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%231C6B3C' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 14px center;color:#144D2B;appearance:none;max-width:100%}
+.trip select:focus-visible{outline:3px solid var(--sig)}
+.lock{position:fixed;inset:0;background:var(--sea);display:grid;place-items:center;padding:20px;z-index:10}
+.lock[hidden]{display:none}
+.lockbox{background:var(--card);color:var(--ink);border-radius:16px;padding:26px 22px;width:min(380px,100%);border-top:6px solid var(--sig);display:grid;gap:12px}
+.lockbox h2{font-size:26px;color:var(--deep)}.lockbox p{margin:0;color:var(--mute);font-size:15px}
+.lockbrand .wm{font:700 16px Montserrat,sans-serif;color:var(--gtx)}.lockbrand .wm small{display:block;font:400 12px "Open Sans",sans-serif;color:var(--mute)}.lockbrand img{height:48px}
+.lockbox input[type=password]{font:16px "Open Sans",sans-serif;padding:13px 14px;min-height:48px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.lockbox input:focus{outline:3px solid var(--sig)}
+.rem{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute)}.rem input{width:20px;height:20px;accent-color:var(--sea)}
+.err{color:#c0392b!important;font-weight:600;min-height:1.2em}
+.back{margin-bottom:12px}
+input:disabled,select:disabled{opacity:.6}
+.tl{margin:14px 0 6px!important;font:600 13px Montserrat,sans-serif!important;color:#fff!important}.tl span{font:400 12px "Open Sans",sans-serif;color:#cfe6d7}
+.trips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
+.trips button{flex:none;text-align:left;font:600 14px Montserrat,sans-serif;padding:8px 14px;min-height:48px;border-radius:12px;border:1.5px solid #5d9a73;background:transparent;color:#e6f3ea;cursor:pointer;display:flex;flex-direction:column;justify-content:center}
+.trips button small{font:400 12px "Open Sans",sans-serif;color:#cfe6d7}
+.trips button[aria-pressed=true]{background:#fff;color:#144D2B;border-color:#fff;box-shadow:inset 0 -4px 0 var(--sig)}
+.trips button[aria-pressed=true] small{color:#5a6660}
+.boat{font:700 17px Montserrat,sans-serif;color:var(--deep);padding:4px 6px 0}.boat small{font:400 13px "Open Sans",sans-serif;color:var(--mute)}
+.sub{font-size:19px;color:var(--deep);margin:18px 0 10px}
+</style></head><body>
+<header class="top">
+  <div class="brand"><div class="wm">Além Mar Transportes<small>Sua carga em primeiro lugar.</small></div></div>
+  <h1>Onde está a carga de cada cliente</h1>
+  <p class="tl">Barcos no porto <span>· toque para incluir ou tirar</span></p>
+  <div class="trips" id="trips" role="group" aria-label="Viagens"></div>
+  <p id="meta"></p>
+  <div class="srch"><input id="q" type="search" placeholder="Buscar cliente ou nº do pallet" autocomplete="off" aria-label="Buscar cliente ou número do pallet" disabled></div>
+  <div class="tabs" role="group" aria-label="Visão">
+    <button data-v="cli" aria-pressed="true">Por cliente</button>
+    <button data-v="loc" aria-pressed="false">Por barco e local</button>
+    <button data-v="pal" aria-pressed="false">Por pallet</button>
+    <button data-v="obs" aria-pressed="false">Pendências</button>
+  </div>
+</header>
+<main class="wrap" id="main"></main>
+<div class="lock" id="lock" hidden>
+  <form class="lockbox" id="lf">
+    <div class="lockbrand"><div class="wm">Além Mar Transportes<small>Sua carga em primeiro lugar.</small></div></div>
+    <h2>Mapa de carga</h2>
+    <p>Acesso da equipe Além Mar. Digite a senha para ver as viagens.</p>
+    <input id="pw" type="password" autocomplete="current-password" placeholder="Senha" aria-label="Senha" required>
+    <label class="rem"><input type="checkbox" id="rm" checked> Lembrar neste celular</label>
+    <button class="btn pri" type="submit">Entrar</button>
+    <p class="err" id="er" role="alert"></p>
+  </form>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<script>
+{
+const LOCS=[['superior','Convés superior'],['esquerdo','Convés esquerdo'],['direito','Convés direito'],['meio','Porão do meio'],['frente','Porão da frente']];
+const LN=Object.fromEntries(LOCS);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+const M=document.getElementById('main'),Q=document.getElementById('q'),TB=document.getElementById('trips');
+const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
+const ss={get:k=>{try{return sessionStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{sessionStorage.setItem(k,v)}catch(e){}}};
+let TRIPS=[],ACT=[],CACHE={},PAL=[],EXT=[],C={},CL=[],view=ls.get('cg_view')||'cli',sel=null,done={},PW=null;
+const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function decrypt(obj,pw){
+  const km=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
+  const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(obj.salt),iterations:obj.iter,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['decrypt']);
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(obj.iv)},key,b64(obj.ct))));
+}
+async function getJSON(u){const r=await fetch(u,{cache:'no-cache'});if(!r.ok)throw new Error('http '+r.status);return r.json()}
+const T=id=>TRIPS.find(t=>t.id===id);
+const tname=id=>{const t=T(id);return `${t.navio} · VG ${t.viagem.split('/')[0]}`};
+const multi=()=>ACT.length>1;
+async function fetchTrip(id){if(!CACHE[id])CACHE[id]=await decrypt(await getJSON('viagens/'+T(id).arquivo),PW);return CACHE[id]}
+async function setTrips(ids){
+  ACT=ids.filter(T);if(!ACT.length)ACT=[TRIPS[0].id];
+  drawChips();M.innerHTML='<p class="empty">Abrindo…</p>';
+  const ds=await Promise.all(ACT.map(fetchTrip));
+  PAL=[];EXT=[];C={};
+  ds.forEach((d,i)=>{const b=ACT[i];for(const p of d.pallets)PAL.push({...p,b});for(const e of d.extras)EXT.push({...e,b})});
+  for(const p of PAL)for(const c of p.cl){const o=C[c.c]??={nome:c.c,v:0,items:[],extras:[]};o.v+=c.v;o.items.push({b:p.b,p:p.p,loc:p.loc,v:c.v,raw:c.raw,doc:c.doc,solo:p.cl.every(x=>x.c===c.c),prod:p.prod,tot:p.tot})}
+  for(const e of EXT)if(e.cliente){const o=C[e.cliente]??={nome:e.cliente,v:0,items:[],extras:[]};o.extras.push(e)}
+  CL=Object.values(C).sort((a,b)=>a.nome.localeCompare(b.nome,'pt'));
+  for(const c of CL){c.boats=[...new Set([...c.items.map(i=>i.b),...c.extras.map(e=>e.b)])];c.nloc=new Set([...c.items.map(i=>i.b+i.loc),...c.extras.map(e=>e.b+e.loc)]).size;c.np=new Set(c.items.map(i=>i.b+i.p)).size+c.extras.length}
+  done={};for(const id of ACT){try{Object.assign(done,JSON.parse(ls.get('cg_done_'+id)||'{}'))}catch(e){}}
+  const tv=CL.reduce((a,c)=>a+c.v,0);
+  document.getElementById('meta').textContent=(ACT.length===1?`${T(ACT[0]).rota} · ${T(ACT[0]).data} · `:`${ACT.length} barcos juntos · `)+`${PAL.length} pallets · ${tv.toLocaleString('pt-BR')} volumes · ${CL.length} clientes`;
+  const h=ACT.join('+');if(location.hash.slice(1)!==h)history.replaceState(null,'','#'+h);
+  render();
+}
+function drawChips(){TB.innerHTML=TRIPS.map(t=>`<button data-t="${esc(t.id)}" aria-pressed="${ACT.includes(t.id)}"><b>${esc(t.navio)}</b> VG ${esc(t.viagem.split('/')[0])}<small>${esc(t.data)}</small></button>`).join('')}
+const save=()=>{ls.set('cg_view',view);for(const id of ACT){const o={};for(const k in done)if(k.startsWith(id+'|'))o[k]=1;ls.set('cg_done_'+id,JSON.stringify(o))}};
+function ship(counts,unit){
+  const z=(id,x,y,w,h,lab)=>{const n=counts[id]||0;return `<rect class="zone${n?' on':''}" x="${x}" y="${y}" width="${w}" height="${h}" rx="8"/><text class="zl" x="${x+w/2}" y="${y+18}" text-anchor="middle">${lab}</text><text class="zn" x="${x+w/2}" y="${y+h/2+16}" text-anchor="middle">${n?n+' '+(n===1?unit.replace(/s$/,''):unit):'—'}</text>`};
+  return `<svg viewBox="0 0 760 286" role="img" aria-label="Esquema do barco com a carga por área">
+  <path d="M20 40 H520 C610 40 690 100 735 143 C690 186 610 246 520 246 H20 Z" class="hull"/>
+  <text class="zl" x="728" y="20" text-anchor="end">PROA →</text><text class="zl" x="24" y="20">← POPA</text>
+  ${z('esquerdo',36,50,470,52,'Convés esquerdo')}${z('superior',36,108,150,74,'Convés superior')}${z('meio',196,108,170,74,'Porão do meio')}${z('frente',376,108,200,74,'Porão da frente')}${z('direito',36,188,470,52,'Convés direito')}
+  </svg>`}
+function shipBox(b,counts,unit){const chips=LOCS.filter(([k])=>counts[k]).map(([k,l])=>`<span>${l}: <b>${counts[k]}</b></span>`).join('');return `<div class="ship"><div class="boat">${esc(T(b).navio)} <small>VG ${esc(T(b).viagem)} · ${esc(T(b).data)}</small></div>${ship(counts,unit)}<div class="chips">${chips}</div></div>`}
+function setView(v){view=v;save();for(const b of document.querySelectorAll('.tabs button'))b.setAttribute('aria-pressed',b.dataset.v===v);if(PW)render()}
+function render(){({cli:rCli,loc:rLoc,pal:rPal,obs:rObs})[view]()}
+function filtCl(){const q=norm(Q.value.trim());if(!q)return CL;return CL.filter(c=>norm(c.nome).includes(q)||c.items.some(i=>norm(i.raw).includes(q)||i.p.includes(q))||c.extras.some(e=>norm(e.desc).includes(q)))}
+function rCli(){
+  const L=filtCl(); if(sel&&!L.includes(C[sel]))sel=null; if(!sel&&innerWidth>=860)sel=L[0]?.nome??null;
+  M.innerHTML=`<div class="grid"><nav class="list" aria-label="Clientes">${L.map(c=>`<button data-c="${esc(c.nome)}" aria-current="${c.nome===sel}"><b>${esc(c.nome)}</b><span class="n">${c.v||'—'}</span><small>${multi()?`${c.boats.length} barco${c.boats.length>1?'s':''} · `:''}${c.np} pallet${c.np>1?'s':''} · ${c.nloc} local${c.nloc>1?'is':''}</small></button>`).join('')||'<p class="empty" style="padding:16px">Nenhum cliente encontrado.</p>'}</nav><section id="det"></section></div>`;
+  detail();
+}
+function detail(){
+  const D=document.getElementById('det');if(!sel){D.innerHTML='';return}
+  const c=C[sel];
+  const per=c.boats.map(b=>{const its=c.items.filter(i=>i.b===b),ex=c.extras.filter(e=>e.b===b),cnt={};for(const i of its)cnt[i.loc]=(cnt[i.loc]||0)+i.v;for(const e of ex)cnt[e.loc]=cnt[e.loc]||'inteiro';
+    const stops=LOCS.filter(([k])=>its.some(i=>i.loc===k)||ex.some(e=>e.loc===k)).map(([k,lab])=>{const I=its.filter(i=>i.loc===k),E=ex.filter(e=>e.loc===k),sum=I.reduce((a,i)=>a+i.v,0);
+      return `<div class="stop"><h3><span>${multi()?esc(T(b).navio)+' · ':''}${lab}</span><span>${sum?sum+(sum===1?' vol':' vols'):''}</span></h3>${I.map(i=>{const id=b+'|'+sel+'|'+i.p+'|'+i.raw;return `<label class="row${done[id]?' done':''}"><input type="checkbox" data-id="${esc(id)}" ${done[id]?'checked':''}><span>Pallet <b>${esc(i.p)}</b> ${i.solo?'<span class="tag">pallet inteiro</span>':`<span class="tag w">separar de ${esc(i.tot)} vols</span>`}<small>${esc(i.prod)} · no pallet: “${esc(i.raw)}”${i.doc?' · doc. '+esc(i.doc):''}</small></span><span class="v">${esc(i.v)}</span></label>`}).join('')}${E.map(e=>`<div class="row"><span></span><span>${e.pallet?'Pallet <b>'+esc(e.pallet)+'</b> ':''}<span class="tag">pallet inteiro</span><small>${esc(e.desc)} · sem lista de volumes</small></span><span class="v">—</span></div>`).join('')}</div>`}).join('');
+    return shipBox(b,cnt,'vols')+stops}).join('');
+  D.innerHTML=`${innerWidth<860?'<button class="btn back" id="bk">← Todos os clientes</button>':''}<div class="hd"><h2>${esc(c.nome)}</h2><div class="btns"><button class="btn pri" id="cp">Copiar para WhatsApp</button><button class="btn" id="clr">Limpar marcações</button></div></div>
+  <div class="kp"><div><span class="big">${c.v||'—'}</span>volumes listados</div>${multi()?`<div><span class="big">${c.boats.length}</span>barco${c.boats.length>1?'s':''}</div>`:''}<div><span class="big">${c.np}</span>pallets</div><div><span class="big">${c.nloc}</span>locais</div></div>
+  ${multi()&&c.boats.length>1?'<p class="note">Este cliente tem carga em mais de um barco. Junte tudo antes de sair para a entrega.</p>':''}${per}<p class="cap">Esquema ilustrativo das áreas do mapa de carga. Marque cada linha quando separar, para juntar tudo do cliente numa entrega só.</p>`;
+  D.querySelector('#cp').onclick=()=>copy(txt(c));
+  D.querySelector('#clr').onclick=()=>{for(const k in done)if(k.split('|')[1]===sel)delete done[k];save();detail()};
+  const bk=D.querySelector('#bk');if(bk)bk.onclick=()=>{sel=null;rCli();scrollTo(0,0)};
+}
+function txt(c){let t=`*${c.nome}* — ${c.v} volumes\n`;for(const b of c.boats){t+=`\n🚢 *${T(b).navio}* VG ${T(b).viagem}\n`;for(const [k,lab] of LOCS){const its=c.items.filter(i=>i.b===b&&i.loc===k),ex=c.extras.filter(e=>e.b===b&&e.loc===k);if(!its.length&&!ex.length)continue;t+=`📍 ${lab}\n`;for(const i of its)t+=`• Pallet ${i.p}: ${i.v} vols${i.solo?' (pallet inteiro)':''}\n`;for(const e of ex)t+=`• ${e.pallet?'Pallet '+e.pallet+' – ':''}${e.desc.toLowerCase()} (pallet inteiro)\n`}}return t}
+function copy(t){navigator.clipboard.writeText(t).then(()=>toast('Copiado — é só colar no WhatsApp'),()=>toast('Não deu para copiar neste aparelho'))}
+function toast(m){const E=document.getElementById('toast');E.textContent=m;E.classList.add('s');clearTimeout(E._t);E._t=setTimeout(()=>E.classList.remove('s'),2200)}
+function pcard(p){return `<div class="pc"><h3><span>Pallet ${esc(p.p)}</span><span>${esc(p.tot??'')} vols</span></h3><p>${multi()?'<b>'+esc(T(p.b).navio)+'</b> · ':''}${esc(p.prod)} · ${LN[p.loc]}</p><table>${p.cl.map(c=>`<tr><td><a data-go="${esc(c.c)}">${esc(c.c)}</a></td><td>${esc(c.v)}</td></tr>`).join('')}</table></div>`}
+function exCard(e){return `<div class="pc"><h3><span>${e.pallet?'Pallet '+esc(e.pallet):'Sem número'}</span><span></span></h3><p>${multi()?'<b>'+esc(T(e.b).navio)+'</b> · ':''}${LN[e.loc]} · sem lista de volumes</p><table><tr><td>${e.cliente?`<a data-go="${esc(e.cliente)}">${esc(e.desc)}</a>`:esc(e.desc)}</td><td></td></tr></table></div>`}
+function pMatch(p){const q=norm(Q.value.trim());return !q||p.p.includes(q)||p.cl.some(c=>norm(c.c).includes(q)||norm(c.raw).includes(q))}
+function rLoc(){const q=norm(Q.value.trim());M.innerHTML=ACT.map(b=>{const ps=PAL.filter(p=>p.b===b),ex=EXT.filter(e=>e.b===b),cnt={};for(const p of ps)cnt[p.loc]=(cnt[p.loc]||0)+1;for(const e of ex)if(!e.pallet||!ps.some(p=>p.p===e.pallet))cnt[e.loc]=(cnt[e.loc]||0)+(+(e.desc.match(/^0?(\d+) (PALLETS|GAIOLAS)/)||[0,1])[1]);
+  return `<h2 class="sec">${esc(T(b).navio)} · VG ${esc(T(b).viagem)}</h2>`+shipBox(b,cnt,'pallets')+LOCS.map(([k,lab])=>{const P=ps.filter(p=>p.loc===k&&pMatch(p)),E=ex.filter(e=>e.loc===k&&(!q||norm(e.desc).includes(q)));if(!P.length&&!E.length)return'';return `<h3 class="sub">${lab}</h3><div class="cards">${P.map(pcard).join('')}${E.map(exCard).join('')}</div>`}).join('')}).join('')}
+function rPal(){const ps=PAL.filter(pMatch);M.innerHTML=`<div class="cards">${ps.map(pcard).join('')||'<p class="empty">Nenhum pallet encontrado.</p>'}</div>`}
+function rObs(){M.innerHTML=`<h2 class="sec">Pendências para conferir</h2>`+ACT.map(b=>{const d=CACHE[b],nol=d.extras.filter(e=>e.pallet&&!d.pallets.some(p=>p.p===e.pallet));const items=[nol.length?`<b>Pallets no mapa sem lista de clientes:</b> ${nol.map(e=>esc(e.pallet)+' ('+LN[e.loc]+')').join(', ')}. Pedir a folha desses pallets.`:'',...(d.notas||[]).map(esc)].filter(Boolean);
+  return `<h3 class="sub">${esc(T(b).navio)} · VG ${esc(T(b).viagem)}</h3>${items.map(x=>`<div class="note">${x}</div>`).join('')||'<p class="empty">Nada pendente.</p>'}`}).join('')}
+document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('button');if(b)setView(b.dataset.v)};
+TB.onclick=e=>{const b=e.target.closest('button');if(!b)return;const id=b.dataset.t;let n=ACT.includes(id)?ACT.filter(x=>x!==id):[...ACT,id];if(!n.length)return;n=TRIPS.map(t=>t.id).filter(x=>n.includes(x));sel=null;setTrips(n).catch(fail)};
+Q.oninput=()=>{if(PW)render()};
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(PW&&h&&h!==ACT.join('+'))setTrips(h.split('+')).catch(fail)});
+M.addEventListener('click',e=>{const b=e.target.closest('.list button');if(b){sel=b.dataset.c;for(const x of M.querySelectorAll('.list button'))x.setAttribute('aria-current',x===b);detail();if(innerWidth<860)document.getElementById('det').scrollIntoView({behavior:'smooth'});return}
+  const g=e.target.closest('[data-go]');if(g){sel=g.dataset.go;Q.value='';setView('cli');setTimeout(()=>document.getElementById('det')?.scrollIntoView(),0)}});
+M.addEventListener('change',e=>{const i=e.target.closest('input[data-id]');if(!i)return;if(i.checked)done[i.dataset.id]=1;else delete done[i.dataset.id];i.closest('.row').classList.toggle('done',i.checked);save()});
+const lock=document.getElementById('lock'),er=document.getElementById('er');
+function fail(e){M.innerHTML='<p class="empty">Não foi possível abrir. Atualize a página.</p>';console.error(e)}
+function defaultTrips(){const h=location.hash.slice(1).split('+').filter(T);if(h.length)return h;const last=TRIPS[0].chegada;return TRIPS.filter(t=>t.chegada&&t.chegada===last).map(t=>t.id).concat(last?[]:[TRIPS[0].id])}
+async function enter(pw,remember){
+  const ids=defaultTrips();
+  await decrypt(await getJSON('viagens/'+T(ids[0]).arquivo),pw);
+  PW=pw;ss.set('cg_pw',pw);if(remember)ls.set('cg_pw',pw);
+  lock.hidden=true;Q.disabled=false;
+  setView(['cli','loc','pal','obs'].includes(view)?view:'cli');
+  await setTrips(ids);
+}
+document.getElementById('lf').onsubmit=async e=>{e.preventDefault();er.textContent='';const pw=document.getElementById('pw').value;
+  try{await enter(pw,document.getElementById('rm').checked)}catch(x){er.textContent=x.name==='OperationError'?'Senha incorreta.':'Não foi possível carregar. Verifique a internet.'}};
+(async()=>{
+  try{TRIPS=(await getJSON('viagens/viagens.json')).viagens;TRIPS.sort((a,b)=>(b.chegada||'').localeCompare(a.chegada||''))}catch(e){M.innerHTML='<p class="empty">Não foi possível carregar a lista de viagens.</p>';return}
+  if(!TRIPS.length){M.innerHTML='<p class="empty">Nenhuma viagem cadastrada ainda.</p>';return}
+  const saved=ss.get('cg_pw')||ls.get('cg_pw');
+  if(saved){try{await enter(saved,false);return}catch(e){ls.del('cg_pw')}}
+  lock.hidden=false;document.getElementById('pw').focus();
+})();
+}
+</script>
+</body></html>

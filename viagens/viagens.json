@@ -1,0 +1,13 @@
+{
+ "viagens": [
+  {
+   "id": "alro-vg59",
+   "navio": "ALRO",
+   "viagem": "59/2026",
+   "data": "30/11 e 01/12/2026",
+   "rota": "Natal x Fernando de Noronha",
+   "chegada": "2026-12-01",
+   "arquivo": "alro-vg59.json"
+  }
+ ]
+}
