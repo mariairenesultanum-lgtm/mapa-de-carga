@@ -52,7 +52,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var
 .zone.on{fill:#1C6B3C;stroke:#144D2B}
 .zl{font:600 13px Montserrat,sans-serif;fill:light-dark(#40524f,#a9bebb)}
 .zn{font:700 22px Montserrat,sans-serif;fill:light-dark(#10201f,#e7f0ee)}
-.on+text,.on+text+text{fill:#fff}
+.on+text,.on+text+text,.on+text+text+text{fill:#fff}
 .btns{display:flex;gap:8px;flex-wrap:wrap}
 .btn{font:700 14px Montserrat,sans-serif;padding:10px 14px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:inherit;cursor:pointer}
 .btn.pri{background:var(--sig);color:#fff;border-color:var(--sig)}
@@ -103,14 +103,37 @@ input:disabled,select:disabled{opacity:.6}
 .trips button[aria-pressed=true] small{color:#5a6660}
 .boat{font:700 17px Montserrat,sans-serif;color:var(--deep);padding:4px 6px 0}.boat small{font:400 13px "Open Sans",sans-serif;color:var(--mute)}
 .sub{font-size:19px;color:var(--deep);margin:18px 0 10px}
+.brand{margin-bottom:12px}.logo{display:inline-flex;background:#fff;border-radius:12px;padding:6px 10px}.logo img{height:46px;width:auto;display:block}
+.locklogo{height:72px;width:auto;justify-self:start}
+.zs{font:600 15px Montserrat,sans-serif;fill:#fff}
+.semnote{margin:6px 6px 0;font-size:13px;color:var(--mute)}
+.chips span.w{background:var(--sig)}
+.rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;padding:12px}
+.rc{display:grid;grid-template-columns:88px minmax(0,1fr);gap:12px;text-align:left;align-items:start;border:1px solid var(--line);border-radius:10px;background:var(--card);color:inherit;font:inherit;padding:8px;cursor:pointer;min-height:96px}
+.rc:hover{border-color:var(--sea)}
+.th{width:88px;height:88px;border-radius:8px;background:var(--sea2) center/cover no-repeat;display:grid;place-items:center;font-size:11px;color:var(--mute);text-align:center}
+.th:not(.ok):not(.none)::after{content:"carregando…"}
+.ri b{font-size:15px}.ri .q{font-size:15px}.ri .rcli{display:block}.ri .rcli{color:var(--gtx);font-size:14px}.ri small{display:block;color:var(--mute);font-size:13px;margin-top:2px}
+.ri .tag{margin:4px 0 0}
+.lbl{font:600 14px Montserrat,sans-serif;color:var(--deep);margin:14px 0 0}
+.list .n small{font-size:12px;font-weight:600}
+.viewer{position:fixed;inset:0;background:#0b1a12;z-index:20;display:grid;grid-template-rows:auto minmax(0,1fr) auto;color:#fff}
+.viewer[hidden]{display:none}
+.vbar{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;font:600 14px Montserrat,sans-serif}
+.vx{background:#fff;color:#144D2B;border:0;border-radius:999px;width:44px;height:44px;font-size:20px;cursor:pointer}
+.vimg{position:relative;display:grid;place-items:center;min-height:0;padding:0 8px}
+.vimg img{max-width:100%;max-height:100%;object-fit:contain;border-radius:6px}
+.vnav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:64px;border:0;border-radius:10px;background:rgba(255,255,255,.18);color:#fff;font-size:34px;cursor:pointer}
+#vp{left:8px}#vn{right:8px}
+.vcap{padding:12px 16px calc(16px + env(safe-area-inset-bottom));font-size:15px;line-height:1.45;background:#0f2a1b;border-top:3px solid var(--sig)}
 </style></head><body>
 <header class="top">
-  <div class="brand"><div class="wm">Além Mar Transportes<small>Sua carga em primeiro lugar.</small></div></div>
+  <div class="brand"><span class="logo"><img src="logo.png" alt="Além Mar Transportes e Navegação"></span></div>
   <h1>Onde está a carga de cada cliente</h1>
   <p class="tl">Barcos no porto <span>· toque para incluir ou tirar</span></p>
   <div class="trips" id="trips" role="group" aria-label="Viagens"></div>
   <p id="meta"></p>
-  <div class="srch"><input id="q" type="search" placeholder="Buscar cliente ou nº do pallet" autocomplete="off" aria-label="Buscar cliente ou número do pallet" disabled></div>
+  <div class="srch"><input id="q" type="search" placeholder="Buscar cliente, nº do pallet ou nota fiscal" autocomplete="off" aria-label="Buscar cliente, pallet ou nota fiscal" disabled></div>
   <div class="tabs" role="group" aria-label="Visão">
     <button data-v="cli" aria-pressed="true">Por cliente</button>
     <button data-v="loc" aria-pressed="false">Por barco e local</button>
@@ -121,7 +144,7 @@ input:disabled,select:disabled{opacity:.6}
 <main class="wrap" id="main"></main>
 <div class="lock" id="lock" hidden>
   <form class="lockbox" id="lf">
-    <div class="lockbrand"><div class="wm">Além Mar Transportes<small>Sua carga em primeiro lugar.</small></div></div>
+    <img class="locklogo" src="logo.png" alt="Além Mar Transportes e Navegação">
     <h2>Mapa de carga</h2>
     <p>Acesso da equipe Além Mar. Digite a senha para ver as viagens.</p>
     <input id="pw" type="password" autocomplete="current-password" placeholder="Senha" aria-label="Senha" required>
@@ -130,92 +153,125 @@ input:disabled,select:disabled{opacity:.6}
     <p class="err" id="er" role="alert"></p>
   </form>
 </div>
+<div class="viewer" id="vw" hidden role="dialog" aria-modal="true" aria-label="Foto">
+  <div class="vbar"><span id="vc"></span><button class="vx" id="vx" aria-label="Fechar">✕</button></div>
+  <div class="vimg"><button class="vnav" id="vp" aria-label="Foto anterior">‹</button><img id="vi" alt=""><button class="vnav" id="vn" aria-label="Próxima foto">›</button></div>
+  <div class="vcap" id="vt"></div>
+</div>
 <div class="toast" id="toast" role="status"></div>
 <script>
 {
-const LOCS=[['superior','Convés superior'],['esquerdo','Convés esquerdo'],['direito','Convés direito'],['meio','Porão do meio'],['frente','Porão da frente']];
-const LN=Object.fromEntries(LOCS);
+const LAY={
+ alro:{locs:[['superior','Convés superior'],['esquerdo','Convés esquerdo'],['direito','Convés direito'],['meio','Porão do meio'],['frente','Porão da frente']],
+  svg:z=>`${z('esquerdo',36,50,470,52,'Convés esquerdo')}${z('superior',36,108,150,74,'Convés superior')}${z('meio',196,108,170,74,'Porão do meio')}${z('frente',376,108,200,74,'Porão da frente')}${z('direito',36,188,470,52,'Convés direito')}`},
+ ambipar:{locs:[['conves','Convés'],['castelo','Castelo de proa'],['sem','Setor não informado']],
+  svg:z=>`${z('conves',36,58,430,170,'Convés')}${z('castelo',480,82,150,122,'Castelo de proa')}`}
+};
+const LN={};for(const l of Object.values(LAY))for(const [k,v] of l.locs)LN[k]=v;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const norm=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+const norm=s=>String(s??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
 const M=document.getElementById('main'),Q=document.getElementById('q'),TB=document.getElementById('trips');
 const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
 const ss={get:k=>{try{return sessionStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{sessionStorage.setItem(k,v)}catch(e){}}};
-let TRIPS=[],ACT=[],CACHE={},PAL=[],EXT=[],C={},CL=[],view=ls.get('cg_view')||'cli',sel=null,done={},PW=null;
+let TRIPS=[],ACT=[],CACHE={},PAL=[],EXT=[],REG=[],C={},CL=[],view=ls.get('cg_view')||'cli',sel=null,done={},PW=null;
 const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const KEYS={};
+async function keyFor(salt,iter){const id=btoa(String.fromCharCode(...salt))+iter;if(!KEYS[id]){const km=await crypto.subtle.importKey('raw',new TextEncoder().encode(PW),'PBKDF2',false,['deriveKey']);KEYS[id]=crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:iter,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['decrypt'])}return KEYS[id]}
 async function decrypt(obj,pw){
   const km=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
   const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(obj.salt),iterations:obj.iter,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['decrypt']);
   return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(obj.iv)},key,b64(obj.ct))));
 }
+const IMG={};
+async function photo(path,iter){if(!IMG[path])IMG[path]=(async()=>{const r=await fetch('viagens/'+path);if(!r.ok)throw new Error('foto');const b=new Uint8Array(await r.arrayBuffer());const key=await keyFor(b.slice(0,16),iter);const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(16,28)},key,b.slice(28));return URL.createObjectURL(new Blob([pt],{type:'image/jpeg'}))})();return IMG[path]}
 async function getJSON(u){const r=await fetch(u,{cache:'no-cache'});if(!r.ok)throw new Error('http '+r.status);return r.json()}
 const T=id=>TRIPS.find(t=>t.id===id);
-const tname=id=>{const t=T(id);return `${t.navio} · VG ${t.viagem.split('/')[0]}`};
+const L=b=>LAY[CACHE[b]?.layout]||LAY.alro;
 const multi=()=>ACT.length>1;
-async function fetchTrip(id){if(!CACHE[id])CACHE[id]=await decrypt(await getJSON('viagens/'+T(id).arquivo),PW);return CACHE[id]}
+async function fetchTrip(id){if(!CACHE[id]){const enc=await getJSON('viagens/'+T(id).arquivo);const d=await decrypt(enc,PW);d.iter=enc.iter;CACHE[id]=d}return CACHE[id]}
+const un=(q,u)=>q+' '+(q===1?u:({'unidade':'unidades','volume':'volumes','pallet':'pallets','caixa':'caixas'}[u]||u));
 async function setTrips(ids){
   ACT=ids.filter(T);if(!ACT.length)ACT=[TRIPS[0].id];
   drawChips();M.innerHTML='<p class="empty">Abrindo…</p>';
   const ds=await Promise.all(ACT.map(fetchTrip));
-  PAL=[];EXT=[];C={};
-  ds.forEach((d,i)=>{const b=ACT[i];for(const p of d.pallets)PAL.push({...p,b});for(const e of d.extras)EXT.push({...e,b})});
-  for(const p of PAL)for(const c of p.cl){const o=C[c.c]??={nome:c.c,v:0,items:[],extras:[]};o.v+=c.v;o.items.push({b:p.b,p:p.p,loc:p.loc,v:c.v,raw:c.raw,doc:c.doc,solo:p.cl.every(x=>x.c===c.c),prod:p.prod,tot:p.tot})}
-  for(const e of EXT)if(e.cliente){const o=C[e.cliente]??={nome:e.cliente,v:0,items:[],extras:[]};o.extras.push(e)}
+  PAL=[];EXT=[];REG=[];C={};
+  ds.forEach((d,i)=>{const b=ACT[i];for(const p of d.pallets)PAL.push({...p,b});for(const e of d.extras)EXT.push({...e,b});for(const r of d.registros||[])REG.push({...r,b,iter:d.iter})});
+  const get=n=>C[n]??={nome:n,v:0,items:[],extras:[],regs:[]};
+  for(const p of PAL)for(const c of p.cl){const o=get(c.c);o.v+=c.v;o.items.push({b:p.b,p:p.p,loc:c.loc||p.loc,v:c.v,raw:c.raw,doc:c.doc,solo:p.cl.every(x=>x.c===c.c),prod:p.prod,tot:p.tot,virtual:p.virtual,regs:c.regs||[]})}
+  for(const e of EXT)if(e.cliente)get(e.cliente).extras.push(e);
+  for(const r of REG)get(r.c).regs.push(r);
   CL=Object.values(C).sort((a,b)=>a.nome.localeCompare(b.nome,'pt'));
-  for(const c of CL){c.boats=[...new Set([...c.items.map(i=>i.b),...c.extras.map(e=>e.b)])];c.nloc=new Set([...c.items.map(i=>i.b+i.loc),...c.extras.map(e=>e.b+e.loc)]).size;c.np=new Set(c.items.map(i=>i.b+i.p)).size+c.extras.length}
+  for(const c of CL){c.boats=[...new Set([...c.items.map(i=>i.b),...c.extras.map(e=>e.b),...c.regs.map(r=>r.b)])];c.nloc=new Set([...c.items.map(i=>i.b+i.loc),...c.extras.map(e=>e.b+e.loc),...c.regs.map(r=>r.b+r.loc)]).size;c.np=new Set(c.items.map(i=>i.b+i.p)).size+c.extras.length;c.nf=c.regs.filter(r=>r.foto).length}
   done={};for(const id of ACT){try{Object.assign(done,JSON.parse(ls.get('cg_done_'+id)||'{}'))}catch(e){}}
   const tv=CL.reduce((a,c)=>a+c.v,0);
-  document.getElementById('meta').textContent=(ACT.length===1?`${T(ACT[0]).rota} · ${T(ACT[0]).data} · `:`${ACT.length} barcos juntos · `)+`${PAL.length} pallets · ${tv.toLocaleString('pt-BR')} volumes · ${CL.length} clientes`;
+  document.getElementById('meta').textContent=(ACT.length===1?`${T(ACT[0]).rota} · ${T(ACT[0]).data} · `:`${ACT.length} barcos juntos · `)+`${PAL.length} pallets · ${tv.toLocaleString('pt-BR')} volumes · ${CL.length} clientes`+(REG.length?` · ${REG.length} registros com foto`:'');
   const h=ACT.join('+');if(location.hash.slice(1)!==h)history.replaceState(null,'','#'+h);
   render();
 }
 function drawChips(){TB.innerHTML=TRIPS.map(t=>`<button data-t="${esc(t.id)}" aria-pressed="${ACT.includes(t.id)}"><b>${esc(t.navio)}</b> VG ${esc(t.viagem.split('/')[0])}<small>${esc(t.data)}</small></button>`).join('')}
 const save=()=>{ls.set('cg_view',view);for(const id of ACT){const o={};for(const k in done)if(k.startsWith(id+'|'))o[k]=1;ls.set('cg_done_'+id,JSON.stringify(o))}};
-function ship(counts,unit){
-  const z=(id,x,y,w,h,lab)=>{const n=counts[id]||0;return `<rect class="zone${n?' on':''}" x="${x}" y="${y}" width="${w}" height="${h}" rx="8"/><text class="zl" x="${x+w/2}" y="${y+18}" text-anchor="middle">${lab}</text><text class="zn" x="${x+w/2}" y="${y+h/2+16}" text-anchor="middle">${n?n+' '+(n===1?unit.replace(/s$/,''):unit):'—'}</text>`};
+function ship(b,counts,unit){
+  const z=(id,x,y,w,h,lab)=>{const n=fmt(counts[id],unit);const two=n.length>1;return `<rect class="zone${n.length?' on':''}" x="${x}" y="${y}" width="${w}" height="${h}" rx="8"/><text class="zl" x="${x+w/2}" y="${y+20}" text-anchor="middle">${lab}</text><text class="zn" x="${x+w/2}" y="${y+h/2+(two?2:16)}" text-anchor="middle">${n[0]||'—'}</text>${two?`<text class="zs" x="${x+w/2}" y="${y+h/2+30}" text-anchor="middle">${n[1]}</text>`:''}`};
   return `<svg viewBox="0 0 760 286" role="img" aria-label="Esquema do barco com a carga por área">
   <path d="M20 40 H520 C610 40 690 100 735 143 C690 186 610 246 520 246 H20 Z" class="hull"/>
-  <text class="zl" x="728" y="20" text-anchor="end">PROA →</text><text class="zl" x="24" y="20">← POPA</text>
-  ${z('esquerdo',36,50,470,52,'Convés esquerdo')}${z('superior',36,108,150,74,'Convés superior')}${z('meio',196,108,170,74,'Porão do meio')}${z('frente',376,108,200,74,'Porão da frente')}${z('direito',36,188,470,52,'Convés direito')}
-  </svg>`}
-function shipBox(b,counts,unit){const chips=LOCS.filter(([k])=>counts[k]).map(([k,l])=>`<span>${l}: <b>${counts[k]}</b></span>`).join('');return `<div class="ship"><div class="boat">${esc(T(b).navio)} <small>VG ${esc(T(b).viagem)} · ${esc(T(b).data)}</small></div>${ship(counts,unit)}<div class="chips">${chips}</div></div>`}
+  <text class="zl" x="728" y="20" text-anchor="end">PROA →</text><text class="zl" x="24" y="20">← POPA</text>${L(b).svg(z)}</svg>`}
+function fmt(c,unit){if(c==null)return[];if(typeof c!=='object')c={a:c};const U={vols:['vol','vols'],pallets:['pallet','pallets'],itens:['item','itens']}[unit]||[unit,unit];const o=[];if(c.a)o.push(c.a+' '+U[c.a===1?0:1]);if(c.r)o.push(c.r+(c.r===1?' registro':' registros'));if(c.x)o.push(c.x);return o}
+const add=(cnt,k,f,n)=>{cnt[k]??={};cnt[k][f]=(cnt[k][f]||0)+n};
+function shipBox(b,counts,unit){const chips=L(b).locs.filter(([k])=>fmt(counts[k],unit).length).map(([k,l])=>`<span${k==='sem'?' class="w"':''}>${l}: <b>${fmt(counts[k],unit).join(' + ')}</b></span>`).join('');return `<div class="ship"><div class="boat">${esc(T(b).navio)} <small>VG ${esc(T(b).viagem)} · ${esc(T(b).data)}</small></div>${ship(b,counts,unit)}<div class="chips">${chips}</div>${fmt(counts.sem,unit).length?`<p class="semnote">Setor não informado: ${fmt(counts.sem,unit).join(' + ')}. A conferência não fotografou essa carga.</p>`:''}</div>`}
 function setView(v){view=v;save();for(const b of document.querySelectorAll('.tabs button'))b.setAttribute('aria-pressed',b.dataset.v===v);if(PW)render()}
 function render(){({cli:rCli,loc:rLoc,pal:rPal,obs:rObs})[view]()}
-function filtCl(){const q=norm(Q.value.trim());if(!q)return CL;return CL.filter(c=>norm(c.nome).includes(q)||c.items.some(i=>norm(i.raw).includes(q)||i.p.includes(q))||c.extras.some(e=>norm(e.desc).includes(q)))}
+function filtCl(){const q=norm(Q.value.trim());if(!q)return CL;return CL.filter(c=>norm(c.nome).includes(q)||c.items.some(i=>norm(i.raw).includes(q)||i.p.includes(q)||norm(i.doc).includes(q))||c.extras.some(e=>norm(e.desc).includes(q))||c.regs.some(r=>norm(r.nf).includes(q)||norm(r.tipo).includes(q)))}
 function rCli(){
-  const L=filtCl(); if(sel&&!L.includes(C[sel]))sel=null; if(!sel&&innerWidth>=860)sel=L[0]?.nome??null;
-  M.innerHTML=`<div class="grid"><nav class="list" aria-label="Clientes">${L.map(c=>`<button data-c="${esc(c.nome)}" aria-current="${c.nome===sel}"><b>${esc(c.nome)}</b><span class="n">${c.v||'—'}</span><small>${multi()?`${c.boats.length} barco${c.boats.length>1?'s':''} · `:''}${c.np} pallet${c.np>1?'s':''} · ${c.nloc} local${c.nloc>1?'is':''}</small></button>`).join('')||'<p class="empty" style="padding:16px">Nenhum cliente encontrado.</p>'}</nav><section id="det"></section></div>`;
+  const Lc=filtCl(); if(sel&&!Lc.includes(C[sel]))sel=null; if(!sel&&innerWidth>=860)sel=Lc[0]?.nome??null;
+  M.innerHTML=`<div class="grid"><nav class="list" aria-label="Clientes">${Lc.map(c=>`<button data-c="${esc(c.nome)}" aria-current="${c.nome===sel}"><b>${esc(c.nome)}</b><span class="n">${c.v||(c.regs.length?c.regs.length+'<small> reg.</small>':'—')}</span><small>${multi()?`${c.boats.length} barco${c.boats.length>1?'s':''} · `:''}${c.np?`${c.np} pallet${c.np>1?'s':''} · `:''}${c.nloc} local${c.nloc>1?'is':''}${c.nf?` · 📷 ${c.nf}`:''}</small></button>`).join('')||'<p class="empty" style="padding:16px">Nenhum cliente encontrado.</p>'}</nav><section id="det"></section></div>`;
   detail();
 }
+function regCard(r){return `<button class="rc" data-r="${esc(r.b+'|'+r.reg)}">${r.foto?`<span class="th" data-f="${esc(r.foto)}" data-i="${r.iter}"></span>`:'<span class="th none">sem foto</span>'}<span class="ri"><b>${esc(r.tipo||'Carga')}</b>${r.qtd!=null?`<span class="q"> · ${esc(un(r.qtd,r.unid))}</span>`:''}<small>${r.nf&&r.nf!=='-'?'NF '+esc(r.nf)+' · ':''}${esc(r.setor||'Setor não informado')}${r.pallets?.length?' · pallet '+r.pallets.map(esc).join(', '):''}</small>${r.obs?`<small>${esc(r.obs)}</small>`:''}${r.cond&&r.cond!=='Bom estado'?`<span class="tag w">${esc(r.cond)}</span>`:''}</span></button>`}
 function detail(){
   const D=document.getElementById('det');if(!sel){D.innerHTML='';return}
   const c=C[sel];
-  const per=c.boats.map(b=>{const its=c.items.filter(i=>i.b===b),ex=c.extras.filter(e=>e.b===b),cnt={};for(const i of its)cnt[i.loc]=(cnt[i.loc]||0)+i.v;for(const e of ex)cnt[e.loc]=cnt[e.loc]||'inteiro';
-    const stops=LOCS.filter(([k])=>its.some(i=>i.loc===k)||ex.some(e=>e.loc===k)).map(([k,lab])=>{const I=its.filter(i=>i.loc===k),E=ex.filter(e=>e.loc===k),sum=I.reduce((a,i)=>a+i.v,0);
-      return `<div class="stop"><h3><span>${multi()?esc(T(b).navio)+' · ':''}${lab}</span><span>${sum?sum+(sum===1?' vol':' vols'):''}</span></h3>${I.map(i=>{const id=b+'|'+sel+'|'+i.p+'|'+i.raw;return `<label class="row${done[id]?' done':''}"><input type="checkbox" data-id="${esc(id)}" ${done[id]?'checked':''}><span>Pallet <b>${esc(i.p)}</b> ${i.solo?'<span class="tag">pallet inteiro</span>':`<span class="tag w">separar de ${esc(i.tot)} vols</span>`}<small>${esc(i.prod)} · no pallet: “${esc(i.raw)}”${i.doc?' · doc. '+esc(i.doc):''}</small></span><span class="v">${esc(i.v)}</span></label>`}).join('')}${E.map(e=>`<div class="row"><span></span><span>${e.pallet?'Pallet <b>'+esc(e.pallet)+'</b> ':''}<span class="tag">pallet inteiro</span><small>${esc(e.desc)} · sem lista de volumes</small></span><span class="v">—</span></div>`).join('')}</div>`}).join('');
-    return shipBox(b,cnt,'vols')+stops}).join('');
+  const per=c.boats.map(b=>{const its=c.items.filter(i=>i.b===b),ex=c.extras.filter(e=>e.b===b),rg=c.regs.filter(r=>r.b===b),cnt={};
+    for(const i of its)add(cnt,i.loc,'a',i.v);for(const e of ex)if(!cnt[e.loc])cnt[e.loc]={x:'pallet inteiro'};for(const r of rg)if(!r.pallets?.length)add(cnt,r.loc,'r',1);
+    const unitNow='vols';
+    const stops=L(b).locs.filter(([k])=>its.some(i=>i.loc===k)||ex.some(e=>e.loc===k)).map(([k,lab])=>{const I=its.filter(i=>i.loc===k),E=ex.filter(e=>e.loc===k),sum=I.reduce((a,i)=>a+i.v,0);
+      return `<div class="stop"><h3><span>${multi()?esc(T(b).navio)+' · ':''}${lab}</span><span>${sum?sum+(sum===1?' vol':' vols'):''}</span></h3>${I.map(i=>{const id=b+'|'+sel+'|'+i.p+'|'+i.raw;return `<label class="row${done[id]?' done':''}"><input type="checkbox" data-id="${esc(id)}" ${done[id]?'checked':''}><span>${i.virtual?'Carga solta':'Pallet'} <b>${esc(i.p)}</b> ${i.virtual?'':i.solo?'<span class="tag">pallet inteiro</span>':`<span class="tag w">separar de ${esc(i.tot)} vols</span>`}<small>${esc(i.prod)} · na folha: “${esc(i.raw)}”${i.doc?' · doc. '+esc(i.doc.split(';').slice(0,4).join(', '))+(i.doc.split(';').length>4?'…':''):''}</small></span><span class="v">${esc(i.v)}</span></label>`}).join('')}${E.map(e=>`<div class="row"><span></span><span>${e.pallet?'Pallet <b>'+esc(e.pallet)+'</b> ':''}<span class="tag">pallet inteiro</span><small>${esc(e.desc)} · sem lista de volumes</small></span><span class="v">—</span></div>`).join('')}</div>`}).join('');
+    const regs=rg.length?`<div class="stop"><h3><span>${multi()?esc(T(b).navio)+' · ':''}Registros da conferência</span><span>${rg.length}</span></h3><div class="rgrid">${rg.map(regCard).join('')}</div></div>`:'';
+    return shipBox(b,cnt,unitNow)+stops+regs}).join('');
   D.innerHTML=`${innerWidth<860?'<button class="btn back" id="bk">← Todos os clientes</button>':''}<div class="hd"><h2>${esc(c.nome)}</h2><div class="btns"><button class="btn pri" id="cp">Copiar para WhatsApp</button><button class="btn" id="clr">Limpar marcações</button></div></div>
-  <div class="kp"><div><span class="big">${c.v||'—'}</span>volumes listados</div>${multi()?`<div><span class="big">${c.boats.length}</span>barco${c.boats.length>1?'s':''}</div>`:''}<div><span class="big">${c.np}</span>pallets</div><div><span class="big">${c.nloc}</span>locais</div></div>
-  ${multi()&&c.boats.length>1?'<p class="note">Este cliente tem carga em mais de um barco. Junte tudo antes de sair para a entrega.</p>':''}${per}<p class="cap">Esquema ilustrativo das áreas do mapa de carga. Marque cada linha quando separar, para juntar tudo do cliente numa entrega só.</p>`;
+  <div class="kp"><div><span class="big">${c.v||'—'}</span>volumes nas folhas</div>${multi()?`<div><span class="big">${c.boats.length}</span>barco${c.boats.length>1?'s':''}</div>`:''}<div><span class="big">${c.np}</span>pallets</div>${c.regs.length?`<div><span class="big">${c.regs.length}</span>registros</div>`:''}<div><span class="big">${c.nloc}</span>locais</div></div>
+  ${multi()&&c.boats.length>1?'<p class="note">Este cliente tem carga em mais de um barco. Junte tudo antes de sair para a entrega.</p>':''}${per}<p class="cap">Esquema ilustrativo das áreas do barco. Marque cada linha quando separar, para juntar tudo do cliente numa entrega só.</p>`;
   D.querySelector('#cp').onclick=()=>copy(txt(c));
   D.querySelector('#clr').onclick=()=>{for(const k in done)if(k.split('|')[1]===sel)delete done[k];save();detail()};
   const bk=D.querySelector('#bk');if(bk)bk.onclick=()=>{sel=null;rCli();scrollTo(0,0)};
+  loadThumbs(D);
 }
-function txt(c){let t=`*${c.nome}* — ${c.v} volumes\n`;for(const b of c.boats){t+=`\n🚢 *${T(b).navio}* VG ${T(b).viagem}\n`;for(const [k,lab] of LOCS){const its=c.items.filter(i=>i.b===b&&i.loc===k),ex=c.extras.filter(e=>e.b===b&&e.loc===k);if(!its.length&&!ex.length)continue;t+=`📍 ${lab}\n`;for(const i of its)t+=`• Pallet ${i.p}: ${i.v} vols${i.solo?' (pallet inteiro)':''}\n`;for(const e of ex)t+=`• ${e.pallet?'Pallet '+e.pallet+' – ':''}${e.desc.toLowerCase()} (pallet inteiro)\n`}}return t}
+function loadThumbs(root){for(const t of root.querySelectorAll('.th[data-f]')){if(t.dataset.ok)continue;t.dataset.ok=1;photo(t.dataset.f,+t.dataset.i).then(u=>{t.style.backgroundImage=`url("${u}")`;t.classList.add('ok')}).catch(()=>{t.textContent='foto indisponível'})}}
+function txt(c){let t=`*${c.nome}*${c.v?` — ${c.v} volumes`:''}\n`;for(const b of c.boats){t+=`\n🚢 *${T(b).navio}* VG ${T(b).viagem}\n`;for(const [k,lab] of L(b).locs){const its=c.items.filter(i=>i.b===b&&i.loc===k),ex=c.extras.filter(e=>e.b===b&&e.loc===k),rg=c.regs.filter(r=>r.b===b&&r.loc===k&&!r.pallets?.length);if(!its.length&&!ex.length&&!rg.length)continue;t+=`📍 ${lab}\n`;for(const i of its)t+=`• ${i.virtual?'Carga solta':'Pallet'} ${i.p}: ${i.v} vols${i.solo&&!i.virtual?' (pallet inteiro)':''}\n`;for(const e of ex)t+=`• ${e.pallet?'Pallet '+e.pallet+' – ':''}${e.desc.toLowerCase()} (pallet inteiro)\n`;for(const r of rg)t+=`• ${r.tipo||'Carga'}${r.qtd!=null?': '+un(r.qtd,r.unid):''}${r.nf&&r.nf!=='-'?' (NF '+r.nf+')':''}\n`}}return t}
 function copy(t){navigator.clipboard.writeText(t).then(()=>toast('Copiado — é só colar no WhatsApp'),()=>toast('Não deu para copiar neste aparelho'))}
 function toast(m){const E=document.getElementById('toast');E.textContent=m;E.classList.add('s');clearTimeout(E._t);E._t=setTimeout(()=>E.classList.remove('s'),2200)}
-function pcard(p){return `<div class="pc"><h3><span>Pallet ${esc(p.p)}</span><span>${esc(p.tot??'')} vols</span></h3><p>${multi()?'<b>'+esc(T(p.b).navio)+'</b> · ':''}${esc(p.prod)} · ${LN[p.loc]}</p><table>${p.cl.map(c=>`<tr><td><a data-go="${esc(c.c)}">${esc(c.c)}</a></td><td>${esc(c.v)}</td></tr>`).join('')}</table></div>`}
+function pcard(p){return `<div class="pc"><h3><span>${p.virtual?'Carga solta':'Pallet'} ${esc(p.p)}</span><span>${esc(p.tot??'')} vols</span></h3>${p.virtual&&view==='loc'?'<p>Parte da carga solta que está neste setor</p>':''}<p>${multi()?'<b>'+esc(T(p.b).navio)+'</b> · ':''}${esc(p.prod)} · ${LN[p.loc]}</p><table>${p.cl.map(c=>`<tr><td><a data-go="${esc(c.c)}">${esc(c.c)}</a>${c.loc&&c.loc!==p.loc?` <small>(${LN[c.loc]})</small>`:''}</td><td>${esc(c.v)}</td></tr>`).join('')}</table></div>`}
 function exCard(e){return `<div class="pc"><h3><span>${e.pallet?'Pallet '+esc(e.pallet):'Sem número'}</span><span></span></h3><p>${multi()?'<b>'+esc(T(e.b).navio)+'</b> · ':''}${LN[e.loc]} · sem lista de volumes</p><table><tr><td>${e.cliente?`<a data-go="${esc(e.cliente)}">${esc(e.desc)}</a>`:esc(e.desc)}</td><td></td></tr></table></div>`}
-function pMatch(p){const q=norm(Q.value.trim());return !q||p.p.includes(q)||p.cl.some(c=>norm(c.c).includes(q)||norm(c.raw).includes(q))}
-function rLoc(){const q=norm(Q.value.trim());M.innerHTML=ACT.map(b=>{const ps=PAL.filter(p=>p.b===b),ex=EXT.filter(e=>e.b===b),cnt={};for(const p of ps)cnt[p.loc]=(cnt[p.loc]||0)+1;for(const e of ex)if(!e.pallet||!ps.some(p=>p.p===e.pallet))cnt[e.loc]=(cnt[e.loc]||0)+(+(e.desc.match(/^0?(\d+) (PALLETS|GAIOLAS)/)||[0,1])[1]);
-  return `<h2 class="sec">${esc(T(b).navio)} · VG ${esc(T(b).viagem)}</h2>`+shipBox(b,cnt,'pallets')+LOCS.map(([k,lab])=>{const P=ps.filter(p=>p.loc===k&&pMatch(p)),E=ex.filter(e=>e.loc===k&&(!q||norm(e.desc).includes(q)));if(!P.length&&!E.length)return'';return `<h3 class="sub">${lab}</h3><div class="cards">${P.map(pcard).join('')}${E.map(exCard).join('')}</div>`}).join('')}).join('')}
+function pMatch(p){const q=norm(Q.value.trim());return !q||p.p.includes(q)||p.cl.some(c=>norm(c.c).includes(q)||norm(c.raw).includes(q)||norm(c.doc).includes(q))}
+function splitV(p){if(!p.virtual)return[p];const g={};for(const c of p.cl){const k=c.loc||p.loc;(g[k]??={...p,loc:k,cl:[],tot:0}).cl.push(c);g[k].tot+=c.v}return Object.values(g)}
+function rLoc(){const q=norm(Q.value.trim());M.innerHTML=ACT.map(b=>{const ps=PAL.filter(p=>p.b===b).flatMap(splitV),ex=EXT.filter(e=>e.b===b),rg=REG.filter(r=>r.b===b&&!r.pallets?.length),cnt={};for(const p of ps)add(cnt,p.loc,'a',1);for(const e of ex)if(!e.pallet||!ps.some(p=>p.p===e.pallet))add(cnt,e.loc,'a',+(e.desc.match(/^0?(\d+) (PALLETS|GAIOLAS)/)||[0,1])[1]);for(const r of rg)add(cnt,r.loc,'r',1);
+  return `<h2 class="sec">${esc(T(b).navio)} · VG ${esc(T(b).viagem)}</h2>`+shipBox(b,cnt,'pallets')+L(b).locs.map(([k,lab])=>{const P=ps.filter(p=>p.loc===k&&pMatch(p)),E=ex.filter(e=>e.loc===k&&(!q||norm(e.desc).includes(q))),R=rg.filter(r=>r.loc===k&&(!q||norm(r.c).includes(q)||norm(r.nf).includes(q)||norm(r.tipo).includes(q)));if(!P.length&&!E.length&&!R.length)return'';return `<h3 class="sub">${lab}</h3><div class="cards">${P.map(pcard).join('')}${E.map(exCard).join('')}</div>${R.length?`<p class="lbl">Outras cargas conferidas com foto (${R.length})</p><div class="rgrid">${R.map(r=>regCard(r).replace('<span class="ri"><b>',`<span class="ri"><b class="rcli">${esc(r.c)}</b><b>`)).join('')}</div>`:''}`}).join('')}).join('');loadThumbs(M)}
 function rPal(){const ps=PAL.filter(pMatch);M.innerHTML=`<div class="cards">${ps.map(pcard).join('')||'<p class="empty">Nenhum pallet encontrado.</p>'}</div>`}
-function rObs(){M.innerHTML=`<h2 class="sec">Pendências para conferir</h2>`+ACT.map(b=>{const d=CACHE[b],nol=d.extras.filter(e=>e.pallet&&!d.pallets.some(p=>p.p===e.pallet));const items=[nol.length?`<b>Pallets no mapa sem lista de clientes:</b> ${nol.map(e=>esc(e.pallet)+' ('+LN[e.loc]+')').join(', ')}. Pedir a folha desses pallets.`:'',...(d.notas||[]).map(esc)].filter(Boolean);
+function rObs(){M.innerHTML=`<h2 class="sec">Pendências para conferir</h2>`+ACT.map(b=>{const d=CACHE[b],nol=d.extras.filter(e=>e.pallet&&!d.pallets.some(p=>p.p===e.pallet)),sem=d.layout==='ambipar'?d.pallets.filter(p=>p.loc==='sem'&&!p.virtual):[];const items=[nol.length?`<b>Pallets no mapa sem lista de clientes:</b> ${nol.map(e=>esc(e.pallet)+(e.loc!=='sem'?' ('+LN[e.loc]+')':'')).join(', ')}. Pedir a folha desses pallets.`:'',sem.length?`<b>${sem.length} pallets sem setor nas fotos:</b> ${sem.map(p=>esc(p.p)).join(', ')}. A conferência fotografou a carga por nota fiscal, não por pallet.`:'',...(d.notas||[]).map(esc)].filter(Boolean);
   return `<h3 class="sub">${esc(T(b).navio)} · VG ${esc(T(b).viagem)}</h3>${items.map(x=>`<div class="note">${x}</div>`).join('')||'<p class="empty">Nada pendente.</p>'}`}).join('')}
+// visualizador de fotos
+const VW=document.getElementById('vw'),VI=document.getElementById('vi');let VL=[],VK=0;
+async function openV(list,k){VL=list;VK=k;VW.hidden=false;document.body.style.overflow='hidden';showV()}
+async function showV(){const r=VL[VK];document.getElementById('vc').textContent=`${VK+1} de ${VL.length}`;document.getElementById('vt').innerHTML=`<b>${esc(r.c)}</b> · ${esc(r.tipo||'Carga')}${r.qtd!=null?' · '+esc(un(r.qtd,r.unid)):''}<br>${r.nf&&r.nf!=='-'?'NF '+esc(r.nf)+' · ':''}${esc(r.setor||'Setor não informado')} · ${esc(r.cond||'')}${r.pallets?.length?' · pallet '+r.pallets.map(esc).join(', '):''}${r.obs?'<br>'+esc(r.obs):''}`;VI.removeAttribute('src');VI.alt='Carregando foto';if(r.foto){try{VI.src=await photo(r.foto,r.iter);VI.alt=`Foto: ${r.c}, ${r.tipo||''}`}catch(e){VI.alt='Foto indisponível'}}else VI.alt='Sem foto'}
+function closeV(){VW.hidden=true;document.body.style.overflow=''}
+document.getElementById('vx').onclick=closeV;document.getElementById('vp').onclick=()=>{VK=(VK-1+VL.length)%VL.length;showV()};document.getElementById('vn').onclick=()=>{VK=(VK+1)%VL.length;showV()};
+addEventListener('keydown',e=>{if(VW.hidden)return;if(e.key==='Escape')closeV();if(e.key==='ArrowLeft')document.getElementById('vp').click();if(e.key==='ArrowRight')document.getElementById('vn').click()});
+let tx=null;VW.addEventListener('touchstart',e=>{tx=e.touches[0].clientX},{passive:true});VW.addEventListener('touchend',e=>{if(tx==null)return;const dx=e.changedTouches[0].clientX-tx;if(Math.abs(dx)>50)document.getElementById(dx>0?'vp':'vn').click();tx=null});
 document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('button');if(b)setView(b.dataset.v)};
 TB.onclick=e=>{const b=e.target.closest('button');if(!b)return;const id=b.dataset.t;let n=ACT.includes(id)?ACT.filter(x=>x!==id):[...ACT,id];if(!n.length)return;n=TRIPS.map(t=>t.id).filter(x=>n.includes(x));sel=null;setTrips(n).catch(fail)};
 Q.oninput=()=>{if(PW)render()};
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(PW&&h&&h!==ACT.join('+'))setTrips(h.split('+')).catch(fail)});
-M.addEventListener('click',e=>{const b=e.target.closest('.list button');if(b){sel=b.dataset.c;for(const x of M.querySelectorAll('.list button'))x.setAttribute('aria-current',x===b);detail();if(innerWidth<860)document.getElementById('det').scrollIntoView({behavior:'smooth'});return}
+M.addEventListener('click',e=>{const rc=e.target.closest('.rc');if(rc){const scope=rc.closest('.rgrid');const list=[...scope.querySelectorAll('.rc')].map(x=>REG.find(r=>r.b+'|'+r.reg===x.dataset.r));openV(list,list.findIndex(r=>r.b+'|'+r.reg===rc.dataset.r));return}
+  const b=e.target.closest('.list button');if(b){sel=b.dataset.c;for(const x of M.querySelectorAll('.list button'))x.setAttribute('aria-current',x===b);detail();if(innerWidth<860)document.getElementById('det').scrollIntoView({behavior:'smooth'});return}
   const g=e.target.closest('[data-go]');if(g){sel=g.dataset.go;Q.value='';setView('cli');setTimeout(()=>document.getElementById('det')?.scrollIntoView(),0)}});
 M.addEventListener('change',e=>{const i=e.target.closest('input[data-id]');if(!i)return;if(i.checked)done[i.dataset.id]=1;else delete done[i.dataset.id];i.closest('.row').classList.toggle('done',i.checked);save()});
 const lock=document.getElementById('lock'),er=document.getElementById('er');

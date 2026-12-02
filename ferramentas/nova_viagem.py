@@ -11,13 +11,19 @@ from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 from cryptography.hazmat.primitives import hashes
 ITER=250000
 def txt(pdf): return subprocess.run(['pdftotext','-layout',pdf,'-'],capture_output=True,text=True,check=True).stdout
-def n(s): return ''.join(c for c in unicodedata.normalize('NFD',s.upper()) if unicodedata.category(c)!='Mn')
+def n(s): return re.sub(r'\s+',' ',''.join(c for c in unicodedata.normalize('NFD',s.upper()) if unicodedata.category(c)!='Mn').replace('.',' ')).strip()
 R=[]  # lista de clientes (nome oficial + variações) carregada de clientes.json, criptografada com a senha
+SUF=r'\s+(LTDA?\.?|LT|LTD|EIRELI|ME|S/?A|-\s*ME.*)$'
 def canon(raw,unk):
     x=n(raw)
     for c,pats in R:
         if any(p in x for p in pats): return c
-    unk.add(raw); return raw.title()
+    unk.add(raw)
+    s=raw.strip()
+    for _ in range(3): s=re.sub(SUF,'',s,flags=re.I).strip(' -')
+    if not s.isupper(): return s
+    w=s.title().split(' ')
+    return ' '.join(x.lower() if i and x.lower() in ('de','da','do','das','dos','e') else x for i,x in enumerate(w))
 def parse_base1(page,pal):
     lines=page.splitlines()
     for i,l in enumerate(lines):
@@ -26,14 +32,19 @@ def parse_base1(page,pal):
             if m: break
     else: return False
     num,prod=m.group(2),m.group(3).strip()
-    cl=[]
+    cl=[];started=False
     for l in lines:
-        c=re.match(r'^(\S.*?)\s{2,}(\d+)\s+(\d\d/\d\d/\d{4})(?:\s+(.*))?$',l)
-        if c and not l.startswith('CLIENTE'):
-            cl.append({'cliente':c.group(1).strip(),'vols':int(c.group(2)),'docs':(c.group(4) or '').strip().rstrip(';')})
+        if l.startswith('CLIENTE'): started=True; continue
+        if not started: continue
+        if l.strip().startswith('Responsavel'): break
+        c=re.match(r'^(\S.*?)?\s{2,}(\d+)\s+(\d\d/\d\d/\d{4})(?:\s+(.*))?$',l)
+        if c:
+            cl.append({'cliente':(c.group(1) or '').strip() or 'Sem nome na folha (conferir)','vols':int(c.group(2)),'docs':(c.group(4) or '').strip().rstrip(';')})
+        elif cl and l.strip().endswith(';'):
+            cl[-1]['docs']=(cl[-1]['docs']+';'+l.strip().rstrip(';')).strip(';')
     tot=re.search(r'VOLS PALETE:\s*(\d+)',page)
     if num in pal: pal[num]['clientes']+=cl
-    else: pal[num]={'produtos':prod,'clientes':cl,'total':int(tot.group(1)) if tot else None}
+    else: pal[num]={'produtos':prod,'clientes':cl,'total':int(tot.group(1)) if tot else None,'virtual':'VIRTUAL' in page}
     return True
 def parse_word(text,pal):
     for bl in re.split(r'(?=N[ºo°]\s*DO PALLET:)',text)[1:]:
@@ -87,7 +98,7 @@ def encrypt(obj,pw):
 def main():
     a=argparse.ArgumentParser()
     a.add_argument('--navio',required=True);a.add_argument('--viagem',required=True);a.add_argument('--data',required=True)
-    a.add_argument('--rota',default='Natal x Fernando de Noronha');a.add_argument('--mapa',required=True)
+    a.add_argument('--rota',default='Natal x Fernando de Noronha');a.add_argument('--mapa',help='mapa de carga por posição (formato ALRO)');a.add_argument('--conferencia',help='mapa de carga com registro fotográfico e conferência (formato Ambipar)')
     a.add_argument('--pallets',nargs='+',required=True);a.add_argument('--site',required=True);a.add_argument('--senha',required=True)
     a.add_argument('--chegada',required=True,help='data de chegada no porto, AAAA-MM-DD (barcos com a mesma data abrem juntos)');a.add_argument('--nota',action='append',default=[]);a.add_argument('--json-saida')
     o=a.parse_args()
@@ -99,24 +110,77 @@ def main():
         if re.search(r'N[ºo°]\s*DO PALLET:',t): parse_word(t,pal)
         else:
             for pg in t.split('\f'): parse_base1(pg,pal)
-    pos,extra=parse_mapa(txt(o.mapa),pal)
-    for e in extra: e['cliente']=extra_client(e['desc'])
+    regs=[];layout='alro'
+    if o.conferencia:
+        import sys,tempfile
+        sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
+        import conferencia
+        layout='ambipar';tmpf=tempfile.mkdtemp()
+        regs=conferencia.registros(o.conferencia,tmpf)
+        rel=conferencia.pallets_relacao(o.conferencia)
+        pos={k:'sem' for k in pal if k in rel or pal[k].get('virtual')}
+        extra=[{'loc':'sem','pallet':k,'desc':'Pallet listado no mapa, sem folha','cliente':None} for k in rel if k not in pal]
+    else:
+        pos,extra=parse_mapa(txt(o.mapa),pal)
+        for e in extra: e['cliente']=extra_client(e['desc'])
     unk=set();out=[];avisos=[]
+    SET={'Convés':'conves','Castelo de proa':'castelo'}
+    for r in regs: r['c']=canon(r['cliente'],unk);r['loc']=SET.get(r['setor'],'sem');r['pallets']=[]
+    def nfs(s): return set(re.findall(r'\d{2,}',s or ''))
+    built={}
     for k,v in pal.items():
         cl=[]
         for c in v['clientes']:
             raw=re.sub(r'\s{2,}',' ',re.sub(r'\s+EXCLUSIVO:.*','',c['cliente']))
             cl.append({'c':canon(raw,unk),'raw':raw,'v':c['vols'],'doc':c['docs']})
+        built[k]=cl
+    if regs:
+        # cada registro com foto procura a(s) linha(s) de pallet com a mesma NF
+        for r in regs:
+            rn=nfs(r['nf']);cand=[]
+            for k,cl in built.items():
+                if k not in pos: continue
+                for x in cl:
+                    ov=rn&nfs(x['doc'])
+                    if ov and (x['c']==r['c'] or any(len(z)>=5 for z in ov)): cand.append((k,x))
+            if len(cand)>1:
+                eq=[kx for kx in cand if kx[1]['v']==r.get('qtd')]
+                cand=eq or cand
+            for k,x in cand:
+                x['loc']=r['loc'];x.setdefault('regs',[]).append(r['reg'])
+                if k not in r['pallets']: r['pallets'].append(k)
+        # sem NF numérica (declaração, pedido): mesmo cliente dentro de pallet de carga solta (virtual)
+        for r in regs:
+            if r['pallets']: continue
+            cand=[(k,x) for k,cl in built.items() if k in pos and pal[k].get('virtual') for x in cl if x['c']==r['c'] and 'regs' not in x]
+            if len(cand)>1: cand=[kx for kx in cand if kx[1]['v']==r.get('qtd')] or cand[:1]
+            for k,x in cand:
+                x['loc']=r['loc'];x.setdefault('regs',[]).append(r['reg']);r['pallets'].append(k)
+        for k,cl in built.items():
+            if k not in pos or pal[k].get('virtual'): continue
+            locs=[x['loc'] for x in cl if 'loc' in x]
+            if locs: pos[k]=max(set(locs),key=locs.count)
+    for k,v in pal.items():
+        cl=built[k]
         s=sum(c['v'] for c in cl)
         if v['total'] is not None and s!=v['total'] and k in pos: avisos.append(f'Pallet {k}: soma dos clientes ({s}) diferente do total da folha ({v["total"]}).')
-        out.append({'p':k,'prod':v['produtos'].replace(',',', ').title(),'loc':pos.get(k,'sem'),'tot':v['total'],'cl':cl})
-    fora=[x['p'] for x in out if x['loc']=='sem']
-    out=[x for x in out if x['loc']!='sem']  # só entram pallets que estão no mapa de carga
+        out.append({'p':k,'prod':v['produtos'].replace(',',', ').title(),'loc':pos.get(k,'sem'),'tot':v['total'],'cl':cl,**({'virtual':True} if v.get('virtual') else {})})
+    fora=[x['p'] for x in out if x['p'] not in pos]
+    out=[x for x in out if x['p'] in pos]  # só entram pallets que estão no mapa de carga
     out.sort(key=lambda x:(len(x['p']),x['p']))
-    data={'pallets':out,'extras':extra,'notas':avisos+o.nota}
+    data={'layout':layout,'pallets':out,'extras':extra,'notas':avisos+o.nota}
+    if regs:
+        data['registros']=[{k2:r.get(k2) for k2 in ['reg','c','cliente','nf','tipo','qtd','unid','cond','setor','loc','obs','status','pallets','foto']} for r in regs]
     vid=(o.navio+'-vg'+o.viagem.split('/')[0]).lower().replace(' ','-')
     os.makedirs(os.path.join(o.site,'viagens'),exist_ok=True)
     arq=vid+'.json'
+    if regs:
+        fd=os.path.join(o.site,'viagens','fotos',vid);os.makedirs(fd,exist_ok=True)
+        for r in data['registros']:
+            if r.get('foto'):
+                b=open(os.path.join(tmpf,r['foto']),'rb').read();salt,iv=os.urandom(16),os.urandom(12)
+                key=PBKDF2HMAC(algorithm=hashes.SHA256(),length=32,salt=salt,iterations=ITER).derive(o.senha.encode())
+                fn=r['foto'].replace('.jpg','.bin');open(os.path.join(fd,fn),'wb').write(salt+iv+AESGCM(key).encrypt(iv,b,None));r['foto']=f'fotos/{vid}/{fn}'
     json.dump(encrypt(data,o.senha),open(os.path.join(o.site,'viagens',arq),'w'))
     if o.json_saida: json.dump(data,open(o.json_saida,'w'),ensure_ascii=False)
     ip=os.path.join(o.site,'viagens','viagens.json')
@@ -128,6 +192,10 @@ def main():
     print(f'Viagem {vid}: {len(out)} pallets, {sum(c["v"] for p in out for c in p["cl"])} volumes, {len({c["c"] for p in out for c in p["cl"]})} clientes')
     print('Descartados (têm folha mas não estão no mapa):',', '.join(fora) or '—')
     print('No mapa sem folha:',', '.join(e['pallet'] for e in extra if e['pallet']) or '—')
+    if regs:
+        semloc=[p['p'] for p in out if p['loc']=='sem' and not p.get('virtual')]
+        print(f"Registros: {len(regs)}; ligados a pallets pela NF: {sum(1 for r in regs if r['pallets'])}")
+        print('Pallets sem setor definido pelas fotos:',', '.join(semloc) or '—')
     print('Nomes novos (sem agrupamento):',' | '.join(sorted(unk)) or '—')
     for x in avisos: print('AVISO',x)
 if __name__=='__main__': main()
