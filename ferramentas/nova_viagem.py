@@ -12,7 +12,7 @@ from cryptography.hazmat.primitives import hashes
 ITER=250000
 def txt(pdf): return subprocess.run(['pdftotext','-layout',pdf,'-'],capture_output=True,text=True,check=True).stdout
 def n(s): return re.sub(r'\s+',' ',''.join(c for c in unicodedata.normalize('NFD',s.upper()) if unicodedata.category(c)!='Mn').replace('.',' ')).strip()
-R=[]  # lista de clientes (nome oficial + variações) carregada de clientes.json, criptografada com a senha
+R=[]  # lista de clientes carregada de clientes.json, criptografada com a senha
 SUF=r'\s+(LTDA?\.?|LT|LTD|EIRELI|ME|S/?A|-\s*ME.*)$'
 def canon(raw,unk):
     x=n(raw)
@@ -91,6 +91,27 @@ def extra_client(desc):
         if any(p in x for p in pats): return c
     m=re.search(r'[–-]\s*([^–-]+)$',desc)  # nome depois do último travessão
     return canon(m.group(1).strip(),set()) if m and 'PALLET' not in n(m.group(1)) else None
+def unify(data):
+    """Folhas cortam o nome em ~30 letras: junta 'MARTA IRIS DA SILVA TOMAS DE A' com 'Marta Iris da Silva Tomas de Aquino'."""
+    refs=[]
+    for p in data['pallets']: refs+=p['cl']
+    refs+=data.get('registros',[])+data.get('manifestos',[])
+    names={x['c'] for x in refs}|{e['cliente'] for e in data['extras'] if e.get('cliente')}
+    key=lambda s:re.sub(r'[^A-Z0-9]','',n(s))
+    known={c for c,_ in R}
+    mp={}
+    for a_ in names:
+        if a_ in known: continue
+        ka=key(a_)
+        if len(ka)<12: continue
+        longer=[b_ for b_ in names if b_!=a_ and key(b_).startswith(ka) and len(key(b_))>len(ka)]
+        if len(longer)==1: mp[a_]=longer[0]
+    for x in refs:
+        if x['c'] in mp: x['c']=mp[x['c']]
+    for e in data['extras']:
+        if e.get('cliente') in mp: e['cliente']=mp[e['cliente']]
+        if e.get('clientes'): e['clientes']=[mp.get(z,z) for z in e['clientes']]
+    return mp
 def _key(pw,salt,it): return PBKDF2HMAC(algorithm=hashes.SHA256(),length=32,salt=salt,iterations=it).derive(pw.encode())
 def decrypt(obj,pw):
     d=base64.b64decode
@@ -186,6 +207,7 @@ def main():
     vid=(o.navio+'-vg'+o.viagem.split('/')[0]).lower().replace(' ','-')
     os.makedirs(os.path.join(o.site,'viagens'),exist_ok=True)
     arq=vid+'.json'
+    unify(data)
     if regs:
         fd=os.path.join(o.site,'viagens','fotos',vid);os.makedirs(fd,exist_ok=True)
         for r in data['registros']:
@@ -211,6 +233,7 @@ def main():
             data['manifestos'].append({'c':c,'tomador':x['tomador'],'fantasia':x['fantasia'],'num':x['num'],'vols':x['vols'],'itens':x['itens'],'notas':x['notas'],'paginas':x['paginas'],
                                        'arquivo':f'manifestos/{vid}/{fn}','nome':f"Manifesto_{x['num']}_{nome}.pdf"})
         print(f"Manifestos: {len(data['manifestos'])}")
+        unify(data)
     json.dump(encrypt(data,o.senha),open(os.path.join(o.site,'viagens',arq),'w'))
     if o.json_saida: json.dump(data,open(o.json_saida,'w'),ensure_ascii=False)
     ip=os.path.join(o.site,'viagens','viagens.json')
