@@ -62,7 +62,7 @@ def parse_word(text,pal):
             if c: cl.append({'cliente':c.group(1).strip(),'vols':int(c.group(2)),'docs':''})
             elif cl: cl[-1]['cliente']+=' '+s
         pal[num]={'produtos':prod,'clientes':cl,'total':tot}
-LOCS={'PORAO DA FRENTE':'frente','PORAO DO MEIO':'meio','CONVES SUPERIOR':'superior','CONVES DIREITO':'direito','CONVES ESQUERDO':'esquerdo'}
+LOCS={'PORAO DA FRENTE':'frente','PORAO DO MEIO':'meio','PORAO POPA':'porao_popa','PORAO DA POPA':'porao_popa','REFRIGERADA':'refrigerada','CAMARA REFRIGERADA':'refrigerada','CONVES SUPERIOR':'superior','CONVES DIREITO':'direito','CONVES ESQUERDO':'esquerdo','TEJUPA':'tejupa','POPA':'popa','CONVES POPA':'popa'}
 def parse_mapa(text,pal):
     cur=None;pos={};extra=[]
     for l in text.splitlines():
@@ -78,13 +78,19 @@ def parse_mapa(text,pal):
             if num not in pal: extra.append({'loc':cur,'pallet':num,'desc':re.sub(r'\s+',' ',m.group(2)).strip(' –-')})
         else: extra.append({'loc':cur,'pallet':None,'desc':re.sub(r'\s+',' ',s)})
     return pos,extra
+def extra_clients(desc):
+    m=re.search(r'[–-]\s*([^–-]+)$',desc)
+    if m and re.search(r'\sE\s',n(m.group(1))):
+        parts=[extra_client('– '+p) for p in re.split(r'\s+E\s+',m.group(1).strip())]
+        if all(parts): return parts
+    c=extra_client(desc);return [c] if c else []
 def extra_client(desc):
     x=n(desc)
-    if 'CLIENTES DIVERSOS' in x or 'CLIENTES DIVEROS' in x: return None
+    if re.search(r'CLIENTE\w*\s+DIVER',x): return None
     for c,pats in R:
         if any(p in x for p in pats): return c
     m=re.search(r'[–-]\s*([^–-]+)$',desc)  # nome depois do último travessão
-    return m.group(1).strip().title() if m and 'PALLET' not in n(m.group(1)) else None
+    return canon(m.group(1).strip(),set()) if m and 'PALLET' not in n(m.group(1)) else None
 def _key(pw,salt,it): return PBKDF2HMAC(algorithm=hashes.SHA256(),length=32,salt=salt,iterations=it).derive(pw.encode())
 def decrypt(obj,pw):
     d=base64.b64decode
@@ -99,12 +105,15 @@ def main():
     a=argparse.ArgumentParser()
     a.add_argument('--navio',required=True);a.add_argument('--viagem',required=True);a.add_argument('--data',required=True)
     a.add_argument('--rota',default='Natal x Fernando de Noronha');a.add_argument('--mapa',help='mapa de carga por posição (formato ALRO)');a.add_argument('--conferencia',help='mapa de carga com registro fotográfico e conferência (formato Ambipar)')
-    a.add_argument('--pallets',nargs='+',required=True);a.add_argument('--site',required=True);a.add_argument('--senha',required=True)
+    a.add_argument('--pallets',nargs='+',default=[]);a.add_argument('--pallets-json',help='folhas transcritas (JSON) quando o PDF é escaneado');a.add_argument('--mapa-txt',help='texto do mapa já revisado');a.add_argument('--manifestos',help='pasta com os PDFs dos manifestos');a.add_argument('--site',required=True);a.add_argument('--senha',required=True)
     a.add_argument('--chegada',required=True,help='data de chegada no porto, AAAA-MM-DD (barcos com a mesma data abrem juntos)');a.add_argument('--nota',action='append',default=[]);a.add_argument('--json-saida')
     o=a.parse_args()
     global R
     R=[tuple(x) for x in decrypt(json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'clientes.json'))),o.senha)]
     pal={}
+    if o.pallets_json:
+        for k,v in json.load(open(o.pallets_json)).items():
+            pal[k]={'produtos':v['produtos'],'total':v['total'],'clientes':[{'cliente':c[0],'vols':c[1],'docs':''} for c in v['clientes']],'tipo':v.get('tipo')}
     for f in o.pallets:
         t=txt(f)
         if re.search(r'N[ºo°]\s*DO PALLET:',t): parse_word(t,pal)
@@ -121,8 +130,10 @@ def main():
         pos={k:'sem' for k in pal if k in rel or pal[k].get('virtual')}
         extra=[{'loc':'sem','pallet':k,'desc':'Pallet listado no mapa, sem folha','cliente':None} for k in rel if k not in pal]
     else:
-        pos,extra=parse_mapa(txt(o.mapa),pal)
-        for e in extra: e['cliente']=extra_client(e['desc'])
+        pos,extra=parse_mapa(open(o.mapa_txt).read() if o.mapa_txt else txt(o.mapa),pal)
+        for e in extra:
+            cs=extra_clients(e['desc']);e['cliente']=cs[0] if cs else None
+            if len(cs)>1: e['clientes']=cs
     unk=set();out=[];avisos=[]
     SET={'Convés':'conves','Castelo de proa':'castelo'}
     for r in regs: r['c']=canon(r['cliente'],unk);r['loc']=SET.get(r['setor'],'sem');r['pallets']=[]
@@ -164,7 +175,8 @@ def main():
         cl=built[k]
         s=sum(c['v'] for c in cl)
         if v['total'] is not None and s!=v['total'] and k in pos: avisos.append(f'Pallet {k}: soma dos clientes ({s}) diferente do total da folha ({v["total"]}).')
-        out.append({'p':k,'prod':v['produtos'].replace(',',', ').title(),'loc':pos.get(k,'sem'),'tot':v['total'],'cl':cl,**({'virtual':True} if v.get('virtual') else {})})
+        if v.get('tipo'): out_tipo=v['tipo']
+        out.append({**({'tipo':v['tipo']} if v.get('tipo') else {}),'p':k,'prod':v['produtos'].replace(',',', ').replace('/',' / ').title(),'loc':pos.get(k,'sem'),'tot':v['total'],'cl':cl,**({'virtual':True} if v.get('virtual') else {})})
     fora=[x['p'] for x in out if x['p'] not in pos]
     out=[x for x in out if x['p'] in pos]  # só entram pallets que estão no mapa de carga
     out.sort(key=lambda x:(len(x['p']),x['p']))
@@ -181,6 +193,24 @@ def main():
                 b=open(os.path.join(tmpf,r['foto']),'rb').read();salt,iv=os.urandom(16),os.urandom(12)
                 key=PBKDF2HMAC(algorithm=hashes.SHA256(),length=32,salt=salt,iterations=ITER).derive(o.senha.encode())
                 fn=r['foto'].replace('.jpg','.bin');open(os.path.join(fd,fn),'wb').write(salt+iv+AESGCM(key).encrypt(iv,b,None));r['foto']=f'fotos/{vid}/{fn}'
+    if o.manifestos:
+        import sys
+        sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
+        import manifestos as mf
+        md=os.path.join(o.site,'viagens','manifestos',vid);os.makedirs(md,exist_ok=True)
+        data['manifestos']=[]
+        for x in mf.ler(o.manifestos):
+            u=set();c=canon(x['tomador'],u)
+            if u and x['fantasia']:
+                u2=set();c2=canon(x['fantasia'],u2)
+                if not u2: c=c2
+            b=open(x['arquivo'],'rb').read();salt,iv=os.urandom(16),os.urandom(12)
+            key=PBKDF2HMAC(algorithm=hashes.SHA256(),length=32,salt=salt,iterations=ITER).derive(o.senha.encode())
+            fn=f"m{x['num']}.bin";open(os.path.join(md,fn),'wb').write(salt+iv+AESGCM(key).encrypt(iv,b,None))
+            nome=re.sub(r'[^A-Za-z0-9]+','_',unicodedata.normalize('NFKD',x['tomador']).encode('ascii','ignore').decode()).strip('_')
+            data['manifestos'].append({'c':c,'tomador':x['tomador'],'fantasia':x['fantasia'],'num':x['num'],'vols':x['vols'],'itens':x['itens'],'notas':x['notas'],'paginas':x['paginas'],
+                                       'arquivo':f'manifestos/{vid}/{fn}','nome':f"Manifesto_{x['num']}_{nome}.pdf"})
+        print(f"Manifestos: {len(data['manifestos'])}")
     json.dump(encrypt(data,o.senha),open(os.path.join(o.site,'viagens',arq),'w'))
     if o.json_saida: json.dump(data,open(o.json_saida,'w'),ensure_ascii=False)
     ip=os.path.join(o.site,'viagens','viagens.json')

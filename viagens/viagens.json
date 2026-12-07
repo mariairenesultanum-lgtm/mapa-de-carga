@@ -1,6 +1,15 @@
 {
  "viagens": [
   {
+   "id": "alro-vg60",
+   "navio": "ALRO",
+   "viagem": "60/2026",
+   "data": "04 e 05/12/2026",
+   "rota": "Natal x Fernando de Noronha",
+   "chegada": "2026-12-06",
+   "arquivo": "alro-vg60.json"
+  },
+  {
    "id": "alro-vg59",
    "navio": "ALRO",
    "viagem": "59/2026",
