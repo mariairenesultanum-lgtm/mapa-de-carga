@@ -149,7 +149,7 @@ def main():
         regs=conferencia.registros(o.conferencia,tmpf)
         rel=conferencia.pallets_relacao(o.conferencia)
         pos={k:'sem' for k in pal if k in rel or pal[k].get('virtual')}
-        extra=[{'loc':'sem','pallet':k,'desc':'Pallet listado no mapa, sem folha','cliente':None} for k in rel if k not in pal]
+        extra=[]
     else:
         pos,extra=parse_mapa(open(o.mapa_txt).read() if o.mapa_txt else txt(o.mapa),pal)
         for e in extra:
@@ -158,6 +158,15 @@ def main():
     unk=set();out=[];avisos=[]
     SET={'Convés':'conves','Castelo de proa':'castelo'}
     for r in regs: r['c']=canon(r['cliente'],unk);r['loc']=SET.get(r['setor'],'sem');r['pallets']=[]
+    if regs:
+        for k in rel:
+            if k in pal: continue
+            hit=[r for r in regs if k in r.get('pallets_obs',[])]
+            if hit:
+                r=hit[0];r['pallets'].append(k)
+                extra.append({'loc':r['loc'],'pallet':k,'desc':f"{r.get('tipo') or 'Carga'} – {r['cliente']} (registro {r['reg']}, sem folha)",'cliente':r['c'],'nivel':r.get('nivel','')})
+            else:
+                extra.append({'loc':'sem','pallet':k,'desc':'Pallet listado no mapa, sem folha','cliente':None})
     def nfs(s): return set(re.findall(r'\d{2,}',s or ''))
     built={}
     for k,v in pal.items():
@@ -203,7 +212,7 @@ def main():
     out.sort(key=lambda x:(len(x['p']),x['p']))
     data={'layout':layout,'pallets':out,'extras':extra,'notas':avisos+o.nota}
     if regs:
-        data['registros']=[{k2:r.get(k2) for k2 in ['reg','c','cliente','nf','tipo','qtd','unid','cond','setor','loc','obs','status','pallets','foto']} for r in regs]
+        data['registros']=[{k2:r.get(k2) for k2 in ['reg','c','cliente','nf','tipo','qtd','unid','cond','setor','nivel','loc','obs','status','pallets','foto']} for r in regs]
     vid=(o.navio+'-vg'+o.viagem.split('/')[0]).lower().replace(' ','-')
     os.makedirs(os.path.join(o.site,'viagens'),exist_ok=True)
     arq=vid+'.json'

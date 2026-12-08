@@ -95,11 +95,17 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var
 .back{margin-bottom:12px}
 input:disabled,select:disabled{opacity:.6}
 .tl{margin:14px 0 6px!important;font:600 13px Montserrat,sans-serif!important;color:#fff!important}.tl span{font:400 12px "Open Sans",sans-serif;color:#cfe6d7}
-.trips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
+.trips{display:flex;flex-wrap:wrap;gap:8px;padding-bottom:4px;scrollbar-width:thin}
 .trips button{flex:none;text-align:left;font:600 14px Montserrat,sans-serif;padding:8px 14px;min-height:48px;border-radius:12px;border:1.5px solid #5d9a73;background:transparent;color:#e6f3ea;cursor:pointer;display:flex;flex-direction:column;justify-content:center}
 .trips button small{font:400 12px "Open Sans",sans-serif;color:#cfe6d7}
 .trips button[aria-pressed=true]{background:#fff;color:#144D2B;border-color:#fff;box-shadow:inset 0 -4px 0 var(--sig)}
 .trips button[aria-pressed=true] small{color:#5a6660}
+.trips .ck{display:inline-grid;place-items:center;width:18px;height:18px;border:2px solid currentColor;border-radius:5px;font-style:normal;font-size:13px;margin-right:6px;vertical-align:-3px}
+.trips button.join{border-style:dashed;justify-content:center;font-size:13px;background:transparent;color:#fff;box-shadow:none}
+.trips button.join[aria-pressed=true]{background:var(--sig);border:1.5px solid var(--sig);color:#fff}
+.multi{margin:10px 0 0;background:var(--sig);color:#fff;border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.45}
+.multi[hidden]{display:none}
+.multi button{display:inline-block;margin-top:6px;background:#fff;color:#144D2B;border:0;border-radius:999px;font:700 13px Montserrat,sans-serif;padding:8px 12px;min-height:36px;cursor:pointer}
 .boat{font:700 17px Montserrat,sans-serif;color:var(--deep);padding:4px 6px 0}.boat small{font:400 13px "Open Sans",sans-serif;color:var(--mute)}
 .sub{font-size:19px;color:var(--deep);margin:18px 0 10px}
 .brand{margin-bottom:12px}.logo{display:inline-flex;background:#fff;border-radius:12px;padding:6px 10px}.logo img{height:46px;width:auto;display:block}
@@ -153,8 +159,9 @@ input:disabled,select:disabled{opacity:.6}
 <header class="top">
   <div class="brand"><span class="logo"><img src="logo.png" alt="Além Mar Transportes e Navegação"></span></div>
   <h1>Onde está a carga de cada cliente</h1>
-  <p class="tl">Barcos no porto <span>· toque para incluir ou tirar</span></p>
+  <p class="tl" id="tl">Barcos</p>
   <div class="trips" id="trips" role="group" aria-label="Viagens"></div>
+  <div class="multi" id="multi" hidden></div>
   <p id="meta"></p>
   <div class="srch"><input id="q" type="search" placeholder="Buscar cliente, nº do pallet ou nota fiscal" autocomplete="off" aria-label="Buscar cliente, pallet ou nota fiscal" disabled></div>
   <div class="tabs" role="group" aria-label="Visão">
@@ -230,11 +237,20 @@ async function setTrips(ids){
   CL=Object.values(C).sort((a,b)=>a.nome.localeCompare(b.nome,'pt'));
   for(const c of CL){c.boats=[...new Set([...c.items.map(i=>i.b),...c.extras.map(e=>e.b),...c.regs.map(r=>r.b),...c.mans.map(m=>m.b)])];c.mv=c.mans.reduce((a,m)=>a+(m.vols||0),0);c.nloc=new Set([...c.items.map(i=>i.b+i.loc),...c.extras.map(e=>e.b+e.loc),...c.regs.map(r=>r.b+r.loc)]).size;c.np=new Set(c.items.map(i=>i.b+i.p)).size+c.extras.length;c.nf=c.regs.filter(r=>r.foto).length;c.nloc=c.nloc}
   const tv=CL.reduce((a,c)=>a+c.v,0);
-  document.getElementById('meta').textContent=(ACT.length===1?`${T(ACT[0]).rota} · ${T(ACT[0]).data} · `:`${ACT.length} barcos juntos · `)+`${PAL.length} pallets · ${tv.toLocaleString('pt-BR')} volumes · ${CL.length} clientes`+(REG.length?` · ${REG.length} registros com foto`:'')+(MAN.length?` · ${MAN.length} manifestos`:'');
+  document.getElementById('meta').textContent=(ACT.length===1?`${T(ACT[0]).rota} · ${T(ACT[0]).data} · `:`${ACT.length} barcos juntos · `)+(()=>{const sf=new Set(EXT.filter(e=>e.pallet&&!PAL.some(p=>p.b===e.b&&p.p===e.pallet)).map(e=>e.b+e.pallet)).size;return `${PAL.length+sf} pallets${sf?` (${sf} sem folha)`:''}${tv?` · ${tv.toLocaleString('pt-BR')} volumes`:''} · ${CL.length} clientes`})()+(REG.length?` · ${REG.length} registros com foto`:'')+(MAN.length?` · ${MAN.length} manifestos`:'');
   const h=ACT.join('+');if(location.hash.slice(1)!==h)history.replaceState(null,'','#'+h);
   render();
 }
-function drawChips(){TB.innerHTML=TRIPS.map(t=>`<button data-t="${esc(t.id)}" aria-pressed="${ACT.includes(t.id)}"><b>${esc(t.navio)}</b> VG ${esc(t.viagem.split('/')[0])}<small>${esc(t.data)}</small></button>`).join('')}
+let MULTI=false;
+const tn=id=>{const t=T(id);return `${t.navio} VG ${t.viagem.split('/')[0]}`};
+function drawChips(){
+  document.getElementById('tl').innerHTML=MULTI?'Juntando barcos <span>· toque para incluir ou tirar cada um</span>':'Barcos <span>· toque para ver só aquele barco</span>';
+  TB.innerHTML=TRIPS.map(t=>`<button data-t="${esc(t.id)}" aria-pressed="${ACT.includes(t.id)}">${MULTI?`<i class="ck">${ACT.includes(t.id)?'✓':''}</i>`:''}<b>${esc(t.navio)}</b> VG ${esc(t.viagem.split('/')[0])}<small>${esc(t.data)}</small></button>`).join('')
+   +(TRIPS.length>1?`<button class="join" data-join="1" aria-pressed="${MULTI}">${MULTI?'✕ Ver um barco só':'＋ Juntar barcos'}</button>`:'');
+  const mb=document.getElementById('multi');
+  if(ACT.length>1){mb.hidden=false;mb.innerHTML=`<b>Atenção: somando ${ACT.length} barcos</b> — ${ACT.map(x=>esc(tn(x))).join(' + ')}. Os números abaixo são a soma de todos. <button data-single="1">Ver só o ${esc(tn(ACT[0]))}</button>`}
+  else mb.hidden=true;
+}
 const save=()=>{ls.set('cg_view',view)};
 const HULL='M110 14 C150 40 198 120 204 232 L204 548 Q204 566 186 566 L34 566 Q16 566 16 548 L16 232 C22 120 70 40 110 14 Z';
 function plan(counts,unit){
@@ -270,12 +286,12 @@ function rCli(){
   M.innerHTML=`<div class="grid"><nav class="list" aria-label="Clientes">${Lc.map(c=>`<button data-c="${esc(c.nome)}" aria-current="${c.nome===sel}"><b>${esc(c.nome)}</b><span class="n">${c.v||(c.mv?c.mv+'<small> man.</small>':(c.regs.length?c.regs.length+'<small> reg.</small>':'—'))}</span><small>${multi()?`${c.boats.length} barco${c.boats.length>1?'s':''} · `:''}${c.np?`${c.np} pallet${c.np>1?'s':''} · `:''}${c.nloc?`${c.nloc} local${c.nloc>1?'is':''}`:'sem local no mapa'}${c.nf?` · 📷 ${c.nf}`:''}${c.mans.length?` · 📄 ${c.mans.length}`:''}</small></button>`).join('')||'<p class="empty" style="padding:16px">Nenhum cliente encontrado.</p>'}</nav><section id="det"></section></div>`;
   detail();
 }
-function regCard(r){return `<button class="rc" data-r="${esc(r.b+'|'+r.reg)}">${r.foto?`<span class="th" data-f="${esc(r.foto)}" data-i="${r.iter}"></span>`:'<span class="th none">sem foto</span>'}<span class="ri"><b>${esc(r.tipo||'Carga')}</b>${r.qtd!=null?`<span class="q"> · ${esc(un(r.qtd,r.unid))}</span>`:''}<small>${r.nf&&r.nf!=='-'?'NF '+esc(r.nf)+' · ':''}${esc(r.setor||'Setor não informado')}${r.pallets?.length?' · pallet '+r.pallets.map(esc).join(', '):''}</small>${r.obs?`<small>${esc(r.obs)}</small>`:''}${r.cond&&r.cond!=='Bom estado'?`<span class="tag w">${esc(r.cond)}</span>`:''}</span></button>`}
+function regCard(r){return `<button class="rc" data-r="${esc(r.b+'|'+r.reg)}">${r.foto?`<span class="th" data-f="${esc(r.foto)}" data-i="${r.iter}"></span>`:'<span class="th none">sem foto</span>'}<span class="ri"><b>${esc(r.tipo||'Carga')}</b>${r.qtd!=null?`<span class="q"> · ${esc(un(r.qtd,r.unid))}</span>`:''}<small>${r.nf&&r.nf!=='-'?'NF '+esc(r.nf)+' · ':''}${esc(r.setor||'Setor não informado')}${r.nivel?' · '+esc(r.nivel):''}${r.pallets?.length?' · pallet '+r.pallets.map(esc).join(', '):''}</small>${r.obs?`<small>${esc(r.obs)}</small>`:''}${r.cond&&r.cond!=='Bom estado'?`<span class="tag w">${esc(r.cond)}</span>`:''}</span></button>`}
 function detail(){
   const D=document.getElementById('det');if(!sel){D.innerHTML='';return}
   const c=C[sel];
   const per=c.boats.map(b=>{const its=c.items.filter(i=>i.b===b),ex=c.extras.filter(e=>e.b===b),rg=c.regs.filter(r=>r.b===b),cnt={};
-    for(const i of its)add(cnt,i.loc,'a',i.v);for(const e of ex)if(!cnt[e.loc])cnt[e.loc]={x:'pallet inteiro'};for(const r of rg)if(!r.pallets?.length)add(cnt,r.loc,'r',1);
+    for(const i of its)add(cnt,i.loc,'a',i.v);{const pe={};for(const e of ex)pe[e.loc]=(pe[e.loc]||0)+1;for(const k in pe){cnt[k]??={};cnt[k].x=pe[k]===1?'1 pallet':pe[k]+' pallets'}}for(const r of rg)if(!r.pallets?.length)add(cnt,r.loc,'r',1);
     const unitNow='vols';
     const stops=L(b).locs.filter(([k])=>its.some(i=>i.loc===k)||ex.some(e=>e.loc===k)).map(([k,lab])=>{const I=its.filter(i=>i.loc===k),E=ex.filter(e=>e.loc===k),sum=I.reduce((a,i)=>a+i.v,0);
       return `<div class="stop"><h3><span>${multi()?esc(T(b).navio)+' · ':''}${lab}</span><span>${sum?sum+(sum===1?' vol':' vols'):''}</span></h3>${I.map(i=>{return `<div class="row"><span>${i.virtual?'Carga solta':'Pallet'} <b>${esc(i.p)}</b> ${i.virtual?'':i.solo?'<span class="tag">pallet inteiro</span>':`<span class="tag w">separar de ${esc(i.tot)} vols</span>`}<small>${esc(i.prod)} · na folha: “${esc(i.raw)}”${i.doc?' · doc. '+esc(i.doc.split(';').slice(0,4).join(', '))+(i.doc.split(';').length>4?'…':''):''}</small></span><span class="v">${esc(i.v)}</span></div>`}).join('')}${E.map(e=>`<div class="row"><span>${e.pallet?'Pallet <b>'+esc(e.pallet)+'</b> ':''}<span class="tag">pallet inteiro</span><small>${esc(e.desc)} · sem lista de volumes</small></span><span class="v">—</span></div>`).join('')}</div>`}).join('');
@@ -326,15 +342,19 @@ function closeM(){MP.classList.remove('zoom');MV.hidden=true;document.body.style
 document.getElementById('mx').onclick=closeM;document.getElementById('md').onclick=()=>curM&&download(curM);
 addEventListener('keydown',e=>{if(!MV.hidden&&e.key==='Escape')closeM()});
 document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('button');if(b)setView(b.dataset.v)};
-TB.onclick=e=>{const b=e.target.closest('button');if(!b)return;const id=b.dataset.t;let n=ACT.includes(id)?ACT.filter(x=>x!==id):[...ACT,id];if(!n.length)return;n=TRIPS.map(t=>t.id).filter(x=>n.includes(x));sel=null;setTrips(n).catch(fail)};
+TB.onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.join){MULTI=!MULTI;if(!MULTI&&ACT.length>1){sel=null;setTrips([ACT[0]]).catch(fail)}else drawChips();return}
+  const id=b.dataset.t;if(!MULTI){if(ACT.length===1&&ACT[0]===id)return;sel=null;setTrips([id]).catch(fail);return}
+  let n=ACT.includes(id)?ACT.filter(x=>x!==id):[...ACT,id];if(!n.length)return;n=TRIPS.map(t=>t.id).filter(x=>n.includes(x));sel=null;setTrips(n).catch(fail)};
+document.getElementById('multi').onclick=e=>{if(e.target.closest('[data-single]')){MULTI=false;sel=null;setTrips([ACT[0]]).catch(fail)}};
 Q.oninput=()=>{if(PW)render()};
-addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(PW&&h&&h!==ACT.join('+'))setTrips(h.split('+')).catch(fail)});
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(PW&&h&&h!==ACT.join('+')){const ids=h.split('+');MULTI=ids.length>1;setTrips(ids).catch(fail)}});
 M.addEventListener('click',e=>{const mv=e.target.closest('[data-mv]');if(mv){openM(findM(mv.dataset.mv));return}const md=e.target.closest('[data-md]');if(md){download(findM(md.dataset.md));return}const rc=e.target.closest('.rc');if(rc){const scope=rc.closest('.rgrid');const list=[...scope.querySelectorAll('.rc')].map(x=>REG.find(r=>r.b+'|'+r.reg===x.dataset.r));openV(list,list.findIndex(r=>r.b+'|'+r.reg===rc.dataset.r));return}
   const b=e.target.closest('.list button');if(b){sel=b.dataset.c;for(const x of M.querySelectorAll('.list button'))x.setAttribute('aria-current',x===b);detail();if(innerWidth<860)document.getElementById('det').scrollIntoView({behavior:'smooth'});return}
   const g=e.target.closest('[data-go]');if(g){sel=g.dataset.go;Q.value='';setView('cli');setTimeout(()=>document.getElementById('det')?.scrollIntoView(),0)}});
 const lock=document.getElementById('lock'),er=document.getElementById('er');
 function fail(e){M.innerHTML='<p class="empty">Não foi possível abrir. Atualize a página.</p>';console.error(e)}
-function defaultTrips(){const h=location.hash.slice(1).split('+').filter(T);if(h.length)return h;const last=TRIPS[0].chegada;return TRIPS.filter(t=>t.chegada&&t.chegada===last).map(t=>t.id).concat(last?[]:[TRIPS[0].id])}
+function defaultTrips(){const h=location.hash.slice(1).split('+').filter(T);if(h.length){MULTI=h.length>1;return h}return [TRIPS[0].id]}
 async function enter(pw,remember){
   const ids=defaultTrips();
   await decrypt(await getJSON('viagens/'+T(ids[0]).arquivo),pw);

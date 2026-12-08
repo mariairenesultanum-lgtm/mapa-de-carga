@@ -11,7 +11,7 @@ def pallets_relacao(pdf):
         if 'Relação de pallets' in t:
             seg=t.split('Relação de pallets',1)[1].split('Observações',1)[0]
             seg=re.sub(r'total:\s*\d+\s*pallet\(s\)','',seg)
-            return re.findall(r'\b(\d{3,5})\b',seg)
+            return list(dict.fromkeys(re.findall(r'\b(\d{3,5})\b',seg)))
     return []
 def registros(pdf,fotos_dir):
     os.makedirs(fotos_dir,exist_ok=True)
@@ -19,7 +19,9 @@ def registros(pdf,fotos_dir):
     out=[]
     for pg in range(1,N+1):
         full=_t(pdf,pg)
-        if 'Registro ' not in full or 'Setor:' not in full: continue
+        if 'Registro ' not in full or not ('Setor:' in full or 'Nível:' in full or '· REGISTROS' in full): continue
+        hd=re.search(r'^(.*?)\s*·\s*REGISTROS',full,re.M)
+        setor_pg={'CONVÉS':'Convés','CASTELO DE PROA':'Castelo de proa'}.get(hd.group(1).strip().upper(),hd.group(1).strip().title()) if hd else ''
         recs=[]
         for (x,y) in [(0,60),(298,60),(0,425),(298,425)]:
             body=_t(pdf,pg,(x,y,297,365))
@@ -27,16 +29,19 @@ def registros(pdf,fotos_dir):
             if not m: continue
             lines=[l.strip() for l in body[:m.start()].split('\n') if l.strip()]
             i=next(k for k,l in enumerate(lines) if l.startswith('Nota fiscal') or l.startswith('Tipo'))
-            d={'reg':int(m.group(1)),'status':m.group(2).title(),'cliente':lines[i-1],'obs':'','nf':'','tipo':'','qtd':None,'unid':'','cond':'','setor':''}
+            d={'reg':int(m.group(1)),'status':m.group(2).title(),'cliente':lines[i-1],'obs':'','nf':'','tipo':'','qtd':None,'unid':'','cond':'','setor':setor_pg,'nivel':'','pallets_obs':[]}
             for l in lines[i:]:
                 if l.startswith('Nota fiscal:'): d['nf']=l.split(':',1)[1].strip()
                 elif l.startswith('Tipo:'): d['tipo']=l.split(':',1)[1].strip()
                 elif l.startswith('Manifesto:'):
-                    mm=re.search(r'Manifesto:\s*(\d+).*Conferido:\s*(\d+)\s*(\S+)',l)
+                    mm=re.search(r'Manifesto:\s*(\d+).*Conferido:\s*(\d+)\s*(\S*)',l)
                     if mm: d['manif']=int(mm.group(1));d['qtd']=int(mm.group(2));d['unid']=mm.group(3).replace('(s)','')
                 elif l.startswith('Condição:'): d['cond']=l.split(':',1)[1].strip()
                 elif l.startswith('Setor:'): d['setor']=l.split(':',1)[1].strip()
-                else: d['obs']=(d['obs']+' · ' if d['obs'] else '')+l
+                elif l.startswith('Nível:'): d['nivel']=l.split(':',1)[1].strip()
+                else:
+                    d['obs']=(d['obs']+' · ' if d['obs'] else '')+l
+                    if re.fullmatch(r'(Pallet\s*)?\d{4}(\s*/\s*\d{4})*',l.strip()): d['pallets_obs']+=re.findall(r'\d{4}',l)
             recs.append(d)
         tmp=os.path.join(fotos_dir,f'_raw{pg:03d}')
         subprocess.run(['pdfimages','-f',str(pg),'-l',str(pg),'-j',pdf,tmp],check=True)
@@ -48,5 +53,8 @@ def registros(pdf,fotos_dir):
                 fn=os.path.join(fotos_dir,f'r{d["reg"]:03d}.jpg');im.save(fn,'JPEG',quality=68,optimize=True,progressive=True);d['foto']=os.path.basename(fn)
         for f in os.listdir(fotos_dir):
             if f.startswith('_raw'): os.remove(os.path.join(fotos_dir,f))
+        for d in recs:
+            if d['nf'].startswith('Tipo:'): d['tipo']=d['tipo'] or d['nf'].split(':',1)[1].strip();d['nf']='-'
+            if d['unid']=='big': d['unid']='big bag'
         out.extend(recs)
     return out

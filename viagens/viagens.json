@@ -8,6 +8,15 @@
    "rota": "Natal x Fernando de Noronha",
    "chegada": "2026-12-06",
    "arquivo": "alro-vg60.json"
+  },
+  {
+   "id": "porto-vale-xxi-vg24",
+   "navio": "PORTO VALE XXI",
+   "viagem": "24/2026",
+   "data": "01/12/2026",
+   "rota": "Recife x Fernando de Noronha",
+   "chegada": "2026-12-02",
+   "arquivo": "porto-vale-xxi-vg24.json"
   }
  ]
 }
