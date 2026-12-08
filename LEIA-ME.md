@@ -24,4 +24,4 @@ Precisa de `pdftotext`/`pdfimages` (poppler), Pillow e `cryptography`.
 
 Clientes que só recebem depois de pagar. Lista em texto (um cliente por linha; observação opcional depois de `;`):
 `python3 ferramentas/ato_entrega.py --viagem alro-vg60 --lista ATO.txt --site . --senha SENHA`
-Rodar de novo substitui a lista; `--remover` tira. Aparece em vermelho no cliente, nos pallets, no texto do WhatsApp e em Pendências.
+Com o extrato de títulos em aberto (PDF do sistema, uma página por cliente): acrescentar `--extrato EXTRATO.pdf`; cada página fica no cliente para ver e baixar, e a 1ª página (a lista em imagem) fica em Pendências. Lista em imagem: transcrever para JSON e usar `--lista LISTA.json`. Rodar de novo substitui a lista; `--remover` tira. Aparece em vermelho no cliente, nos pallets, no texto do WhatsApp e em Pendências.
