@@ -64,6 +64,10 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var
 .row small{display:block;color:var(--mute);font-size:13px}
 .tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--sea);color:#fff;margin-left:6px;vertical-align:1px}
 .tag.w{background:var(--sig)}
+.tag.ato{background:#B3261E}
+.ato{border:2px solid #B3261E;background:light-dark(#FDECEA,#3a1513);color:var(--ink);padding:12px 14px;border-radius:10px;margin:12px 0;font-size:15px}
+.ato b.t{display:block;color:light-dark(#B3261E,#ff9b91);font-family:Montserrat,sans-serif;letter-spacing:.02em}
+.ato small{display:block;color:var(--mute);margin-top:4px}
 .note{border-left:4px solid var(--sig);background:var(--sigs);padding:12px 14px;border-radius:6px;font-size:15px;margin:16px 0}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
 .pc{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:12px 14px}
@@ -223,7 +227,7 @@ const norm=s=>String(s??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase(
 const M=document.getElementById('main'),Q=document.getElementById('q'),TB=document.getElementById('trips');
 const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
 const ss={get:k=>{try{return sessionStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{sessionStorage.setItem(k,v)}catch(e){}}};
-let TRIPS=[],ACT=[],CACHE={},PAL=[],EXT=[],REG=[],MAN=[],C={},CL=[],view=ls.get('cg_view')||'cli',sel=null,PW=null;
+let TRIPS=[],ACT=[],CACHE={},PAL=[],EXT=[],REG=[],MAN=[],ATO={},C={},CL=[],view=ls.get('cg_view')||'cli',sel=null,PW=null;
 const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const KEYS={};
 async function keyFor(salt,iter){const id=btoa(String.fromCharCode(...salt))+iter;if(!KEYS[id]){const km=await crypto.subtle.importKey('raw',new TextEncoder().encode(PW),'PBKDF2',false,['deriveKey']);KEYS[id]=crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:iter,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['decrypt'])}return KEYS[id]}
@@ -238,12 +242,15 @@ async function getJSON(u){const r=await fetch(u,{cache:'no-cache'});if(!r.ok)thr
 const T=id=>TRIPS.find(t=>t.id===id);
 const L=b=>LAY[CACHE[b]?.layout]||LAY.alro;
 const multi=()=>ACT.length>1;
+const ACACHE={};
+async function fetchAto(id){if(!(id in ACACHE)){try{const r=await fetch('viagens/ato/'+id+'.json',{cache:'no-cache'});ACACHE[id]=r.ok?await decrypt(await r.json(),PW):null}catch(e){ACACHE[id]=null}}return ACACHE[id]}
 async function fetchTrip(id){if(!CACHE[id]){const enc=await getJSON('viagens/'+T(id).arquivo);const d=await decrypt(enc,PW);d.iter=enc.iter;CACHE[id]=d}return CACHE[id]}
 const un=(q,u)=>q+' '+(q===1?u:({'unidade':'unidades','volume':'volumes','pallet':'pallets','caixa':'caixas'}[u]||u));
 async function setTrips(ids){
   ACT=ids.filter(T);if(!ACT.length)ACT=[TRIPS[0].id];
   drawChips();M.innerHTML='<p class="empty">Abrindo…</p>';
-  const ds=await Promise.all(ACT.map(fetchTrip));
+  const [ds,as]=await Promise.all([Promise.all(ACT.map(fetchTrip)),Promise.all(ACT.map(fetchAto))]);
+  ATO={};as.forEach((a,i)=>{if(a)ATO[ACT[i]]=a});
   ACT.forEach(b=>registrar(tn(b)));
   PAL=[];EXT=[];REG=[];MAN=[];C={};
   ds.forEach((d,i)=>{const b=ACT[i];for(const p of d.pallets)PAL.push({...p,b});for(const e of d.extras)EXT.push({...e,b});for(const r of d.registros||[])REG.push({...r,b,iter:d.iter});for(const m of d.manifestos||[])MAN.push({...m,b,iter:d.iter})});
@@ -252,6 +259,7 @@ async function setTrips(ids){
   for(const e of EXT)for(const cc of (e.clientes||(e.cliente?[e.cliente]:[])))get(cc).extras.push(e);
   for(const m of MAN)get(m.c).mans.push(m);
   for(const r of REG)get(r.c).regs.push(r);
+  for(const b in ATO)for(const it of ATO[b].itens)if(it.achado)(get(it.cliente).ato??=[]).push({...it,b});
   CL=Object.values(C).sort((a,b)=>a.nome.localeCompare(b.nome,'pt'));
   for(const c of CL){c.boats=[...new Set([...c.items.map(i=>i.b),...c.extras.map(e=>e.b),...c.regs.map(r=>r.b),...c.mans.map(m=>m.b)])];c.mv=c.mans.reduce((a,m)=>a+(m.vols||0),0);c.nloc=new Set([...c.items.map(i=>i.b+i.loc),...c.extras.map(e=>e.b+e.loc),...c.regs.map(r=>r.b+r.loc)]).size;c.np=new Set(c.items.map(i=>i.b+i.p)).size+c.extras.length;c.nf=c.regs.filter(r=>r.foto).length;c.nloc=c.nloc}
   const tv=CL.reduce((a,c)=>a+c.v,0);
@@ -301,7 +309,7 @@ function render(){({cli:rCli,loc:rLoc,pal:rPal,obs:rObs})[view]()}
 function filtCl(){const q=norm(Q.value.trim());if(!q)return CL;return CL.filter(c=>norm(c.nome).includes(q)||c.items.some(i=>norm(i.raw).includes(q)||i.p.includes(q)||norm(i.doc).includes(q))||c.extras.some(e=>norm(e.desc).includes(q))||c.regs.some(r=>norm(r.nf).includes(q)||norm(r.tipo).includes(q))||c.mans.some(m=>m.num.includes(q)||norm(m.tomador).includes(q)||norm(m.fantasia).includes(q)||m.notas.some(x=>x.includes(q))))}
 function rCli(){
   const Lc=filtCl(); if(sel&&!Lc.includes(C[sel]))sel=null; if(!sel&&innerWidth>=860)sel=Lc[0]?.nome??null;
-  M.innerHTML=`<div class="grid"><nav class="list" aria-label="Clientes">${Lc.map(c=>`<button data-c="${esc(c.nome)}" aria-current="${c.nome===sel}"><b>${esc(c.nome)}</b><span class="n">${c.v||(c.mv?c.mv+'<small> man.</small>':(c.regs.length?c.regs.length+'<small> reg.</small>':'—'))}</span><small>${multi()?`${c.boats.length} barco${c.boats.length>1?'s':''} · `:''}${c.np?`${c.np} pallet${c.np>1?'s':''} · `:''}${c.nloc?`${c.nloc} local${c.nloc>1?'is':''}`:'sem local no mapa'}${c.nf?` · 📷 ${c.nf}`:''}${c.mans.length?` · 📄 ${c.mans.length}`:''}</small></button>`).join('')||'<p class="empty" style="padding:16px">Nenhum cliente encontrado.</p>'}</nav><section id="det"></section></div>`;
+  M.innerHTML=`<div class="grid"><nav class="list" aria-label="Clientes">${Lc.map(c=>`<button data-c="${esc(c.nome)}" aria-current="${c.nome===sel}"><b>${esc(c.nome)}${c.ato?'<span class="tag ato">Ato da entrega</span>':''}</b><span class="n">${c.v||(c.mv?c.mv+'<small> man.</small>':(c.regs.length?c.regs.length+'<small> reg.</small>':'—'))}</span><small>${multi()?`${c.boats.length} barco${c.boats.length>1?'s':''} · `:''}${c.np?`${c.np} pallet${c.np>1?'s':''} · `:''}${c.nloc?`${c.nloc} local${c.nloc>1?'is':''}`:'sem local no mapa'}${c.nf?` · 📷 ${c.nf}`:''}${c.mans.length?` · 📄 ${c.mans.length}`:''}</small></button>`).join('')||'<p class="empty" style="padding:16px">Nenhum cliente encontrado.</p>'}</nav><section id="det"></section></div>`;
   detail();
 }
 function regCard(r){return `<button class="rc" data-r="${esc(r.b+'|'+r.reg)}">${r.foto?`<span class="th" data-f="${esc(r.foto)}" data-i="${r.iter}"></span>`:'<span class="th none">sem foto</span>'}<span class="ri"><b>${esc(r.tipo||'Carga')}</b>${r.qtd!=null?`<span class="q"> · ${esc(un(r.qtd,r.unid))}</span>`:''}<small>${r.nf&&r.nf!=='-'?'NF '+esc(r.nf)+' · ':''}${esc(r.setor||'Setor não informado')}${r.nivel?' · '+esc(r.nivel):''}${r.pallets?.length?' · pallet '+r.pallets.map(esc).join(', '):''}</small>${r.obs?`<small>${esc(r.obs)}</small>`:''}${r.cond&&r.cond!=='Bom estado'?`<span class="tag w">${esc(r.cond)}</span>`:''}</span></button>`}
@@ -319,6 +327,7 @@ function detail(){
     const temLocal=its.length||ex.length||rg.length;
     return (temLocal?shipBox(b,cnt,unitNow):`<div class="note">${esc(T(b).navio)}: nenhum pallet com folha deste cliente no mapa. A carga pode estar em pallets que ainda estão sem folha.</div>`)+stops+regs+mans}).join('');
   D.innerHTML=`${innerWidth<860?'<button class="btn back" id="bk">← Todos os clientes</button>':''}<div class="hd"><h2>${esc(c.nome)}</h2><div class="btns"><button class="btn pri" id="cp">Copiar para WhatsApp</button></div></div>
+  ${c.ato?`<div class="ato"><b class="t">ATO DA ENTREGA</b>Só entregar depois de confirmado o pagamento.${c.ato.map(a=>`<small>${multi()?esc(tn(a.b))+': ':''}${a.obs?esc(a.obs):''}${a.obs?' · ':''}lista de ${esc(ATO[a.b].atualizado)}</small>`).join('')}</div>`:''}
   <div class="kp"><div><span class="big">${c.v||'—'}</span>volumes nas folhas</div>${c.mans.length?`<div><span class="big">${c.mv}</span>volumes no manifesto</div>`:''}${multi()?`<div><span class="big">${c.boats.length}</span>barco${c.boats.length>1?'s':''}</div>`:''}<div><span class="big">${c.np}</span>pallets</div>${c.regs.length?`<div><span class="big">${c.regs.length}</span>registros</div>`:''}<div><span class="big">${c.nloc}</span>locais</div></div>
   ${multi()&&c.boats.length>1?'<p class="note">Este cliente tem carga em mais de um barco. Junte tudo antes de sair para a entrega.</p>':''}${per}<p class="cap">Esquema das áreas do barco. Junte tudo do cliente antes de sair para a entrega.</p>`;
   D.querySelector('#cp').onclick=()=>copy(txt(c));
@@ -326,17 +335,17 @@ function detail(){
   loadThumbs(D);
 }
 function loadThumbs(root){for(const t of root.querySelectorAll('.th[data-f]')){if(t.dataset.ok)continue;t.dataset.ok=1;photo(t.dataset.f,+t.dataset.i).then(u=>{t.style.backgroundImage=`url("${u}")`;t.classList.add('ok')}).catch(()=>{t.textContent='foto indisponível'})}}
-function txt(c){let t=`*${c.nome}*${c.v?` — ${c.v} volumes`:''}\n`;for(const b of c.boats){t+=`\n🚢 *${T(b).navio}* VG ${T(b).viagem}\n`;for(const [k,lab] of L(b).locs){const its=c.items.filter(i=>i.b===b&&i.loc===k),ex=c.extras.filter(e=>e.b===b&&e.loc===k),rg=c.regs.filter(r=>r.b===b&&r.loc===k&&!r.pallets?.length);if(!its.length&&!ex.length&&!rg.length)continue;t+=`📍 ${lab}\n`;for(const i of its)t+=`• ${i.virtual?'Carga solta':'Pallet'} ${i.p}: ${i.v} vols${i.solo&&!i.virtual?' (pallet inteiro)':''}\n`;for(const e of ex)t+=`• ${e.pallet?'Pallet '+e.pallet+' – ':''}${e.desc.toLowerCase()} (pallet inteiro)\n`;for(const r of rg)t+=`• ${r.tipo||'Carga'}${r.qtd!=null?': '+un(r.qtd,r.unid):''}${r.nf&&r.nf!=='-'?' (NF '+r.nf+')':''}\n`}const mn=c.mans.filter(m=>m.b===b);if(mn.length)t+=`📄 Manifesto${mn.length>1?'s':''}: ${mn.map(m=>'nº '+m.num+(m.vols!=null?' ('+m.vols+' vols)':'')).join(', ')}\n`}return t}
+function txt(c){let t=`*${c.nome}*${c.v?` — ${c.v} volumes`:''}\n`+(c.ato?'⚠️ *ATO DA ENTREGA*: só entregar depois de confirmado o pagamento.\n':'');for(const b of c.boats){t+=`\n🚢 *${T(b).navio}* VG ${T(b).viagem}\n`;for(const [k,lab] of L(b).locs){const its=c.items.filter(i=>i.b===b&&i.loc===k),ex=c.extras.filter(e=>e.b===b&&e.loc===k),rg=c.regs.filter(r=>r.b===b&&r.loc===k&&!r.pallets?.length);if(!its.length&&!ex.length&&!rg.length)continue;t+=`📍 ${lab}\n`;for(const i of its)t+=`• ${i.virtual?'Carga solta':'Pallet'} ${i.p}: ${i.v} vols${i.solo&&!i.virtual?' (pallet inteiro)':''}\n`;for(const e of ex)t+=`• ${e.pallet?'Pallet '+e.pallet+' – ':''}${e.desc.toLowerCase()} (pallet inteiro)\n`;for(const r of rg)t+=`• ${r.tipo||'Carga'}${r.qtd!=null?': '+un(r.qtd,r.unid):''}${r.nf&&r.nf!=='-'?' (NF '+r.nf+')':''}\n`}const mn=c.mans.filter(m=>m.b===b);if(mn.length)t+=`📄 Manifesto${mn.length>1?'s':''}: ${mn.map(m=>'nº '+m.num+(m.vols!=null?' ('+m.vols+' vols)':'')).join(', ')}\n`}return t}
 function copy(t){navigator.clipboard.writeText(t).then(()=>toast('Copiado — é só colar no WhatsApp'),()=>toast('Não deu para copiar neste aparelho'))}
 function toast(m){const E=document.getElementById('toast');E.textContent=m;E.classList.add('s');clearTimeout(E._t);E._t=setTimeout(()=>E.classList.remove('s'),2200)}
-function pcard(p){return `<div class="pc"><h3><span>${p.virtual?'Carga solta':'Pallet'} ${esc(p.p)}</span><span>${esc(p.tot??'')} vols</span></h3>${p.virtual&&view==='loc'?'<p>Parte da carga solta que está neste setor</p>':''}<p>${multi()?'<b>'+esc(T(p.b).navio)+'</b> · ':''}${esc(p.prod)} · ${LN[p.loc]}</p><table>${p.cl.map(c=>`<tr><td><a data-go="${esc(c.c)}">${esc(c.c)}</a>${c.loc&&c.loc!==p.loc?` <small>(${LN[c.loc]})</small>`:''}</td><td>${esc(c.v)}</td></tr>`).join('')}</table></div>`}
+function pcard(p){return `<div class="pc"><h3><span>${p.virtual?'Carga solta':'Pallet'} ${esc(p.p)}</span><span>${esc(p.tot??'')} vols</span></h3>${p.virtual&&view==='loc'?'<p>Parte da carga solta que está neste setor</p>':''}<p>${multi()?'<b>'+esc(T(p.b).navio)+'</b> · ':''}${esc(p.prod)} · ${LN[p.loc]}</p><table>${p.cl.map(c=>`<tr><td><a data-go="${esc(c.c)}">${esc(c.c)}</a>${C[c.c]?.ato?'<span class="tag ato">Ato</span>':''}${c.loc&&c.loc!==p.loc?` <small>(${LN[c.loc]})</small>`:''}</td><td>${esc(c.v)}</td></tr>`).join('')}</table></div>`}
 function exCard(e){return `<div class="pc"><h3><span>${e.pallet?'Pallet '+esc(e.pallet):'Sem número'}</span><span></span></h3><p>${multi()?'<b>'+esc(T(e.b).navio)+'</b> · ':''}${LN[e.loc]} · sem lista de volumes</p><table><tr><td>${e.cliente?`<a data-go="${esc(e.cliente)}">${esc(e.desc)}</a>`:esc(e.desc)}</td><td></td></tr></table></div>`}
 function pMatch(p){const q=norm(Q.value.trim());return !q||p.p.includes(q)||p.cl.some(c=>norm(c.c).includes(q)||norm(c.raw).includes(q)||norm(c.doc).includes(q))}
 function splitV(p){if(!p.virtual)return[p];const g={};for(const c of p.cl){const k=c.loc||p.loc;(g[k]??={...p,loc:k,cl:[],tot:0}).cl.push(c);g[k].tot+=c.v}return Object.values(g)}
 function rLoc(){const q=norm(Q.value.trim());M.innerHTML=ACT.map(b=>{const ps=PAL.filter(p=>p.b===b).flatMap(splitV),ex=EXT.filter(e=>e.b===b),rg=REG.filter(r=>r.b===b&&!r.pallets?.length),cnt={};for(const p of ps)add(cnt,p.loc,'a',1);for(const e of ex)if(!e.pallet||!ps.some(p=>p.p===e.pallet))add(cnt,e.loc,'a',+(e.desc.match(/^0?(\d+) (PALLETS|GAIOLAS)/)||[0,1])[1]);for(const r of rg)add(cnt,r.loc,'r',1);
   return `<h2 class="sec">${esc(T(b).navio)} · VG ${esc(T(b).viagem)}</h2>`+shipBox(b,cnt,'pallets')+L(b).locs.map(([k,lab])=>{const P=ps.filter(p=>p.loc===k&&pMatch(p)),E=ex.filter(e=>e.loc===k&&(!q||norm(e.desc).includes(q))),R=rg.filter(r=>r.loc===k&&(!q||norm(r.c).includes(q)||norm(r.nf).includes(q)||norm(r.tipo).includes(q)));if(!P.length&&!E.length&&!R.length)return'';return `<h3 class="sub">${lab}</h3><div class="cards">${P.map(pcard).join('')}${E.map(exCard).join('')}</div>${R.length?`<p class="lbl">Outras cargas conferidas com foto (${R.length})</p><div class="rgrid">${R.map(r=>regCard(r).replace('<span class="ri"><b>',`<span class="ri"><b class="rcli">${esc(r.c)}</b><b>`)).join('')}</div>`:''}`}).join('')}).join('');loadThumbs(M)}
 function rPal(){const ps=PAL.filter(pMatch);M.innerHTML=`<div class="cards">${ps.map(pcard).join('')||'<p class="empty">Nenhum pallet encontrado.</p>'}</div>`}
-function rObs(){M.innerHTML=`<h2 class="sec">Pendências para conferir</h2>`+ACT.map(b=>{const d=CACHE[b],nol=d.extras.filter(e=>e.pallet&&!d.pallets.some(p=>p.p===e.pallet)),sem=d.layout==='ambipar'?d.pallets.filter(p=>p.loc==='sem'&&!p.virtual):[];const items=[nol.length?`<b>Pallets no mapa sem lista de clientes:</b> ${nol.map(e=>esc(e.pallet)+(e.loc!=='sem'?' ('+LN[e.loc]+')':'')).join(', ')}. Pedir a folha desses pallets.`:'',sem.length?`<b>${sem.length} pallets sem setor nas fotos:</b> ${sem.map(p=>esc(p.p)).join(', ')}. A conferência fotografou a carga por nota fiscal, não por pallet.`:'',...(d.notas||[]).map(esc)].filter(Boolean);
+function rObs(){M.innerHTML=`<h2 class="sec">Pendências para conferir</h2>`+ACT.map(b=>{const d=CACHE[b],nol=d.extras.filter(e=>e.pallet&&!d.pallets.some(p=>p.p===e.pallet)),sem=d.layout==='ambipar'?d.pallets.filter(p=>p.loc==='sem'&&!p.virtual):[];const at=ATO[b],atf=at?at.itens.filter(i=>!i.achado):[];const items=[at?`<b>Ato da entrega (${at.itens.length} cliente${at.itens.length>1?'s':''}, lista de ${esc(at.atualizado)}):</b> ${at.itens.filter(i=>i.achado).map(i=>`<a data-go="${esc(i.cliente)}">${esc(i.cliente)}</a>${i.obs?' ('+esc(i.obs)+')':''}`).join(', ')||'—'}. Só entregar depois de confirmado o pagamento.${atf.length?` <br><b>Nomes da lista que não estão nesta viagem:</b> ${atf.map(i=>esc(i.raw)).join(', ')}.`:''}`:'',nol.length?`<b>Pallets no mapa sem lista de clientes:</b> ${nol.map(e=>esc(e.pallet)+(e.loc!=='sem'?' ('+LN[e.loc]+')':'')).join(', ')}. Pedir a folha desses pallets.`:'',sem.length?`<b>${sem.length} pallets sem setor nas fotos:</b> ${sem.map(p=>esc(p.p)).join(', ')}. A conferência fotografou a carga por nota fiscal, não por pallet.`:'',...(d.notas||[]).map(esc)].filter(Boolean);
   return `<h3 class="sub">${esc(T(b).navio)} · VG ${esc(T(b).viagem)}</h3>${items.map(x=>`<div class="note">${x}</div>`).join('')||'<p class="empty">Nada pendente.</p>'}`}).join('')}
 // visualizador de fotos
 const VW=document.getElementById('vw'),VI=document.getElementById('vi');let VL=[],VK=0;

@@ -19,3 +19,9 @@ Mapa com registro fotográfico (Ambipar):
 `python3 ferramentas/nova_viagem.py --navio "AMBIPAR 440" --viagem 36/2026 --data "05/12/2026" --chegada 2026-12-06 --rota "Recife x Fernando de Noronha" --conferencia MAPA.pdf --pallets FOLHAS.pdf --site . --senha SENHA`
 
 Precisa de `pdftotext`/`pdfimages` (poppler), Pillow e `cryptography`.
+
+## Ato da entrega
+
+Clientes que só recebem depois de pagar. Lista em texto (um cliente por linha; observação opcional depois de `;`):
+`python3 ferramentas/ato_entrega.py --viagem alro-vg60 --lista ATO.txt --site . --senha SENHA`
+Rodar de novo substitui a lista; `--remover` tira. Aparece em vermelho no cliente, nos pallets, no texto do WhatsApp e em Pendências.
