@@ -8,24 +8,6 @@
    "rota": "Natal x Fernando de Noronha",
    "chegada": "2026-12-06",
    "arquivo": "alro-vg60.json"
-  },
-  {
-   "id": "alro-vg59",
-   "navio": "ALRO",
-   "viagem": "59/2026",
-   "data": "30/11 e 01/12/2026",
-   "rota": "Natal x Fernando de Noronha",
-   "chegada": "2026-12-01",
-   "arquivo": "alro-vg59.json"
-  },
-  {
-   "id": "ambipar-440-vg35",
-   "navio": "AMBIPAR 440",
-   "viagem": "35/2026",
-   "data": "28/11/2026",
-   "rota": "Recife x Fernando de Noronha",
-   "chegada": "2026-11-29",
-   "arquivo": "ambipar-440-vg35.json"
   }
  ]
 }

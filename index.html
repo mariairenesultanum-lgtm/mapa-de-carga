@@ -109,6 +109,8 @@ input:disabled,select:disabled{opacity:.6}
 .plan svg{width:100%;height:auto;display:block}
 .pz{fill:light-dark(#fff,#16291e);stroke:light-dark(#a9c9b5,#2f5a40);stroke-width:1.2}
 .pz.on{fill:#1C6B3C;stroke:#144D2B}
+.pz.on+*{}
+
 .pn{fill:light-dark(#eef4f0,#102218);stroke:none}
 .pl{font:600 11px Montserrat,sans-serif;fill:light-dark(#40524f,#a9bebb)}
 .pv{font:700 15px Montserrat,sans-serif;fill:#fff}
@@ -187,7 +189,7 @@ input:disabled,select:disabled{opacity:.6}
 <script>
 {
 const LAY={
- alro:{plan:true,locs:[['superior','Convés superior'],['tejupa','Tejupá'],['esquerdo','Convés esquerdo'],['direito','Convés direito'],['popa','Popa'],['refrigerada','Refrigerada'],['frente','Porão da frente'],['meio','Porão do meio'],['porao_popa','Porão da popa']]},
+ alro:{plan:true,locs:[['superior','Convés superior'],['tejupa','Tejupá'],['esquerdo','Convés esquerdo'],['direito','Convés direito'],['popa','Popa'],['container_congelado','Container congelado'],['refrigerada','Refrigerada'],['frente','Porão da frente'],['meio','Porão do meio'],['porao_popa','Porão da popa'],['sem','Local não informado']]},
  ambipar:{locs:[['conves','Convés'],['castelo','Castelo de proa'],['sem','Setor não informado']],
   svg:z=>`${z('conves',36,58,430,170,'Convés')}${z('castelo',480,82,150,122,'Castelo de proa')}`}
 };
@@ -246,7 +248,7 @@ function plan(counts,unit){
   const hull=(cid,inner)=>`<svg viewBox="0 0 220 580" role="img"><defs><clipPath id="${cid}"><path d="${HULL}"/></clipPath></defs><path d="${HULL}" class="hull"/>${inner}<text class="pnl" x="110" y="8" text-anchor="middle">PROA ↑</text><text class="pnl" x="110" y="579" text-anchor="middle">POPA</text></svg>`;
   const u=Math.random().toString(36).slice(2,7),c1='d'+u,c2='h'+u;
   const deck=hull(c1,neutral(16,14,188,120,'casario / proa',c1)+zone('superior',16,136,188,90,'Convés|superior',c1)+zone('tejupa',16,228,188,58,'Tejupá',c1)
-    +zone('esquerdo',22,290,80,226,'Convés|esquerdo',c1)+neutral(104,290,12,226,'',c1)+zone('direito',118,290,80,226,'Convés|direito',c1)+zone('popa',16,520,188,46,'Popa',c1));
+    +zone('esquerdo',22,290,80,226,'Convés|esquerdo',c1)+zone('container_congelado',28,436,68,74,'Container|congelado',c1)+neutral(104,290,12,226,'',c1)+zone('direito',118,290,80,226,'Convés|direito',c1)+zone('popa',16,520,188,46,'Popa',c1));
   const hold=hull(c2,neutral(16,14,188,112,'pique de vante',c2)+zone('refrigerada',16,128,188,64,'Refrigerada',c2)+zone('frente',16,194,188,96,'Porão da|frente',c2)
     +neutral(16,292,188,92,'tanques / máquinas',c2)+zone('meio',16,386,188,120,'Porão do|meio',c2)+zone('porao_popa',16,508,188,58,'Porão da|popa',c2));
   return `<div class="plan" aria-label="Planta do ALRO com a carga por área"><figure><figcaption>Convés principal</figcaption>${deck}</figure><figure><figcaption>Porões</figcaption>${hold}</figure></div>`;
@@ -259,7 +261,7 @@ function ship(b,counts,unit){
   <text class="zl" x="728" y="20" text-anchor="end">PROA →</text><text class="zl" x="24" y="20">← POPA</text>${L(b).svg(z)}</svg>`}
 function fmt(c,unit){if(c==null)return[];if(typeof c!=='object')c={a:c};const U={vols:['vol','vols'],pallets:['pallet','pallets'],itens:['item','itens']}[unit]||[unit,unit];const o=[];if(c.a)o.push(c.a+' '+U[c.a===1?0:1]);if(c.r)o.push(c.r+(c.r===1?' registro':' registros'));if(c.x)o.push(c.x);return o}
 const add=(cnt,k,f,n)=>{cnt[k]??={};cnt[k][f]=(cnt[k][f]||0)+n};
-function shipBox(b,counts,unit){const chips=L(b).locs.filter(([k])=>fmt(counts[k],unit).length).map(([k,l])=>`<span${k==='sem'?' class="w"':''}>${l}: <b>${fmt(counts[k],unit).join(' + ')}</b></span>`).join('');return `<div class="ship"><div class="boat">${esc(T(b).navio)} <small>VG ${esc(T(b).viagem)} · ${esc(T(b).data)}</small></div>${ship(b,counts,unit)}<div class="chips">${chips}</div>${fmt(counts.sem,unit).length?`<p class="semnote">Setor não informado: ${fmt(counts.sem,unit).join(' + ')}. A conferência não fotografou essa carga.</p>`:''}</div>`}
+function shipBox(b,counts,unit){const chips=L(b).locs.filter(([k])=>fmt(counts[k],unit).length).map(([k,l])=>`<span${k==='sem'?' class="w"':''}>${l}: <b>${fmt(counts[k],unit).join(' + ')}</b></span>`).join('');return `<div class="ship"><div class="boat">${esc(T(b).navio)} <small>VG ${esc(T(b).viagem)} · ${esc(T(b).data)}</small></div>${ship(b,counts,unit)}<div class="chips">${chips}</div>${fmt(counts.sem,unit).length?`<p class="semnote">Setor não informado: ${fmt(counts.sem,unit).join(' + ')}. Confirmar onde está no barco.</p>`:''}</div>`}
 function setView(v){view=v;save();for(const b of document.querySelectorAll('.tabs button'))b.setAttribute('aria-pressed',b.dataset.v===v);if(PW)render()}
 function render(){({cli:rCli,loc:rLoc,pal:rPal,obs:rObs})[view]()}
 function filtCl(){const q=norm(Q.value.trim());if(!q)return CL;return CL.filter(c=>norm(c.nome).includes(q)||c.items.some(i=>norm(i.raw).includes(q)||i.p.includes(q)||norm(i.doc).includes(q))||c.extras.some(e=>norm(e.desc).includes(q))||c.regs.some(r=>norm(r.nf).includes(q)||norm(r.tipo).includes(q))||c.mans.some(m=>m.num.includes(q)||norm(m.tomador).includes(q)||norm(m.fantasia).includes(q)||m.notas.some(x=>x.includes(q))))}
