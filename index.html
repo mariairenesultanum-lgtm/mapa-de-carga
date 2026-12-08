@@ -202,7 +202,7 @@ const LAY={
   svg:z=>`${z('conves',36,58,430,170,'Convés')}${z('castelo',480,82,150,122,'Castelo de proa')}`}
 };
 // Registro de acessos: cole aqui a URL do app da web (Apps Script) que grava na planilha. Vazio = não registra.
-const REGISTRO_URL='';
+const REGISTRO_URL='https://script.google.com/macros/s/AKfycby7hEgsOZbjV59jKlapB6RsSo9h2j9KOYm90Y4UaEayMDEWPXu9erpeC_VraTod8iJiNg/exec';
 const EMAIL_RE=/^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/;
 const okEmail=e=>EMAIL_RE.test(String(e||'').trim())&&String(e).trim().length<=120;
 const LOGGED=new Set();let EMAIL='';
