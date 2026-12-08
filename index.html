@@ -88,7 +88,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var
 .lockbox{background:var(--card);color:var(--ink);border-radius:16px;padding:26px 22px;width:min(380px,100%);border-top:6px solid var(--sig);display:grid;gap:12px}
 .lockbox h2{font-size:26px;color:var(--deep)}.lockbox p{margin:0;color:var(--mute);font-size:15px}
 .lockbrand .wm{font:700 16px Montserrat,sans-serif;color:var(--gtx)}.lockbrand .wm small{display:block;font:400 12px "Open Sans",sans-serif;color:var(--mute)}.lockbrand img{height:48px}
-.lockbox input[type=password]{font:16px "Open Sans",sans-serif;padding:13px 14px;min-height:48px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.lockbox input[type=password],.lockbox input[type=email]{font:16px "Open Sans",sans-serif;padding:13px 14px;min-height:48px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 .lockbox input:focus{outline:3px solid var(--sig)}
 .rem{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute)}.rem input{width:20px;height:20px;accent-color:var(--sea)}
 .err{color:#c0392b!important;font-weight:600;min-height:1.2em}
@@ -176,7 +176,8 @@ input:disabled,select:disabled{opacity:.6}
   <form class="lockbox" id="lf">
     <img class="locklogo" src="logo.png" alt="Além Mar Transportes e Navegação">
     <h2>Mapa de carga</h2>
-    <p>Acesso da equipe Além Mar. Digite a senha para ver as viagens.</p>
+    <p>Acesso da equipe Além Mar. Informe seu e-mail e a senha para ver as viagens.</p>
+    <input id="em" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="Seu e-mail" aria-label="E-mail" required>
     <input id="pw" type="password" autocomplete="current-password" placeholder="Senha" aria-label="Senha" required>
     <label class="rem"><input type="checkbox" id="rm" checked> Lembrar neste celular</label>
     <button class="btn pri" type="submit">Entrar</button>
@@ -200,6 +201,22 @@ const LAY={
  ambipar:{locs:[['conves','Convés'],['castelo','Castelo de proa'],['sem','Setor não informado']],
   svg:z=>`${z('conves',36,58,430,170,'Convés')}${z('castelo',480,82,150,122,'Castelo de proa')}`}
 };
+// Registro de acessos: cole aqui a URL do app da web (Apps Script) que grava na planilha. Vazio = não registra.
+const REGISTRO_URL='';
+const EMAIL_RE=/^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/;
+const okEmail=e=>EMAIL_RE.test(String(e||'').trim())&&String(e).trim().length<=120;
+const LOGGED=new Set();let EMAIL='';
+function registrar(viagem){
+  try{
+    const email=EMAIL;
+    if(!REGISTRO_URL||!okEmail(email))return;
+    const k=email+'|'+viagem;if(LOGGED.has(k))return;LOGGED.add(k);
+    const body=JSON.stringify({email,viagem,quando:new Date().toISOString(),ua:navigator.userAgent});
+    let sent=false;
+    try{if(navigator.sendBeacon)sent=navigator.sendBeacon(REGISTRO_URL,new Blob([body],{type:'text/plain;charset=UTF-8'}))}catch(e){}
+    if(!sent)fetch(REGISTRO_URL,{method:'POST',mode:'no-cors',keepalive:true,headers:{'Content-Type':'text/plain;charset=UTF-8'},body}).catch(()=>{});
+  }catch(e){}
+}
 const LN={};for(const l of Object.values(LAY))for(const [k,v] of l.locs)LN[k]=v;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
@@ -227,6 +244,7 @@ async function setTrips(ids){
   ACT=ids.filter(T);if(!ACT.length)ACT=[TRIPS[0].id];
   drawChips();M.innerHTML='<p class="empty">Abrindo…</p>';
   const ds=await Promise.all(ACT.map(fetchTrip));
+  ACT.forEach(b=>registrar(tn(b)));
   PAL=[];EXT=[];REG=[];MAN=[];C={};
   ds.forEach((d,i)=>{const b=ACT[i];for(const p of d.pallets)PAL.push({...p,b});for(const e of d.extras)EXT.push({...e,b});for(const r of d.registros||[])REG.push({...r,b,iter:d.iter});for(const m of d.manifestos||[])MAN.push({...m,b,iter:d.iter})});
   const get=n=>C[n]??={nome:n,v:0,items:[],extras:[],regs:[],mans:[]};
@@ -359,18 +377,24 @@ async function enter(pw,remember){
   const ids=defaultTrips();
   await decrypt(await getJSON('viagens/'+T(ids[0]).arquivo),pw);
   PW=pw;ss.set('cg_pw',pw);if(remember)ls.set('cg_pw',pw);
-  lock.hidden=true;Q.disabled=false;
+  lock.hidden=true;Q.disabled=false;registrar('Entrada');
   setView(['cli','loc','pal','obs'].includes(view)?view:'cli');
   await setTrips(ids);
 }
-document.getElementById('lf').onsubmit=async e=>{e.preventDefault();er.textContent='';const pw=document.getElementById('pw').value;
-  try{await enter(pw,document.getElementById('rm').checked)}catch(x){er.textContent=x.name==='OperationError'?'Senha incorreta.':'Não foi possível carregar. Verifique a internet.'}};
+document.getElementById('lf').onsubmit=async e=>{e.preventDefault();er.textContent='';const em=document.getElementById('em').value.trim();
+  if(!okEmail(em)){er.textContent='Digite um e-mail válido, por exemplo nome@empresa.com.br.';document.getElementById('em').focus();return}
+  const pw=document.getElementById('pw').value||ls.get('cg_pw')||'';
+  if(!pw){er.textContent='Digite a senha.';return}
+  const prev=ls.get('cg_email'),prevMem=EMAIL;ls.set('cg_email',em);EMAIL=em;
+  try{await enter(pw,document.getElementById('rm').checked)}catch(x){EMAIL=prevMem;if(prev)ls.set('cg_email',prev);else ls.del('cg_email');er.textContent=x.name==='OperationError'?'Senha incorreta.':'Não foi possível carregar. Verifique a internet.'}};
 (async()=>{
   try{TRIPS=(await getJSON('viagens/viagens.json')).viagens;TRIPS.sort((a,b)=>(b.chegada||'').localeCompare(a.chegada||''))}catch(e){M.innerHTML='<p class="empty">Não foi possível carregar a lista de viagens.</p>';return}
   if(!TRIPS.length){M.innerHTML='<p class="empty">Nenhuma viagem cadastrada ainda.</p>';return}
-  const saved=ss.get('cg_pw')||ls.get('cg_pw');
-  if(saved){try{await enter(saved,false);return}catch(e){ls.del('cg_pw')}}
-  lock.hidden=false;document.getElementById('pw').focus();
+  const em=document.getElementById('em'),pwi=document.getElementById('pw'),saved=ss.get('cg_pw')||ls.get('cg_pw');
+  const mail=ls.get('cg_email');if(okEmail(mail)){em.value=mail.trim();EMAIL=mail.trim()}
+  if(saved&&okEmail(mail)){try{await enter(saved,false);return}catch(e){ls.del('cg_pw')}}
+  if(ls.get('cg_pw')&&!okEmail(mail)){pwi.required=false;pwi.placeholder='Senha (já salva neste celular)'}
+  lock.hidden=false;(okEmail(em.value)?pwi:em).focus();
 })();
 }
 </script>
