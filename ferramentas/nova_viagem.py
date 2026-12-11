@@ -62,7 +62,7 @@ def parse_word(text,pal):
             if c: cl.append({'cliente':c.group(1).strip(),'vols':int(c.group(2)),'docs':''})
             elif cl: cl[-1]['cliente']+=' '+s
         pal[num]={'produtos':prod,'clientes':cl,'total':tot}
-LOCS={'PORAO DA FRENTE':'frente','PORAO DO MEIO':'meio','PORAO POPA':'porao_popa','PORAO DA POPA':'porao_popa','REFRIGERADA':'refrigerada','CAMARA REFRIGERADA':'refrigerada','CONVES SUPERIOR':'superior','CONVES DIREITO':'direito','CONVES ESQUERDO':'esquerdo','TEJUPA':'tejupa','POPA':'popa','CONVES POPA':'popa','CONTAINER CONGELADO':'container_congelado','LOCAL NAO INFORMADO':'sem'}
+LOCS={'PORAO DA FRENTE':'frente','PORAO DO MEIO':'meio','PORAO POPA':'porao_popa','PORAO DA POPA':'porao_popa','PORAO DE POPA':'porao_popa','REFRIGERADA':'refrigerada','CAMARA REFRIGERADA':'refrigerada','CONVES SUPERIOR':'superior','CONVES DIREITO':'direito','CONVES ESQUERDO':'esquerdo','TEJUPA':'tejupa','POPA':'popa','CONVES POPA':'popa','CONTAINER CONGELADO':'container_congelado','CONVES':'conves_sl','LOCAL NAO INFORMADO':'sem'}
 def parse_mapa(text,pal):
     cur=None;pos={};extra=[]
     for l in text.splitlines():
