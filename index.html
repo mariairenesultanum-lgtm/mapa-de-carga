@@ -122,6 +122,7 @@ input:disabled,select:disabled{opacity:.6}
 .plan svg{width:100%;height:auto;display:block}
 .pz{fill:light-dark(#fff,#16291e);stroke:light-dark(#a9c9b5,#2f5a40);stroke-width:1.2}
 .pz.on{fill:#1C6B3C;stroke:#144D2B}
+.pk{fill:none;stroke:#fff;stroke-width:4;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 .pz.on+*{}
 
 .pn{fill:light-dark(#eef4f0,#102218);stroke:none}
@@ -205,8 +206,8 @@ input:disabled,select:disabled{opacity:.6}
 {
 const LAY={
  alro:{plan:true,locs:[['superior','Convés superior'],['tejupa','Tejupá'],['esquerdo','Convés esquerdo'],['direito','Convés direito'],['popa','Popa'],['container_congelado','Container congelado'],['refrigerada','Refrigerada'],['frente','Porão da frente'],['meio','Porão do meio'],['porao_popa','Porão da popa'],['sem','Local não informado']]},
- ambipar:{locs:[['conves','Convés'],['castelo','Castelo de proa'],['sem','Setor não informado']],
-  svg:z=>`${z('conves',36,58,430,170,'Convés')}${z('castelo',480,82,150,122,'Castelo de proa')}`}
+ // Ambipar 440: convés principal em 10 posições + castelo de proa. Sem número de área no site (confunde com nº de pallet).
+ ambipar:{deck:true,locs:[['c1','Convés esquerdo · junto ao casario'],['c2','Convés direito · junto ao casario'],['c3','Convés esquerdo · meio-ré'],['c4','Convés direito · meio-ré'],['c5','Convés esquerdo · meio'],['c6','Convés direito · meio'],['c7','Convés esquerdo · meio-vante'],['c8','Convés direito · meio-vante'],['c9','Convés esquerdo · junto ao castelo'],['c10','Convés direito · junto ao castelo'],['castelo','Castelo de proa'],['conves','Convés'],['sem','Setor não informado']]}
 };
 // Registro de acessos: cole aqui a URL do app da web (Apps Script) que grava na planilha. Vazio = não registra.
 const REGISTRO_URL='https://script.google.com/macros/s/AKfycby7hEgsOZbjV59jKlapB6RsSo9h2j9KOYm90Y4UaEayMDEWPXu9erpeC_VraTod8iJiNg/exec';
@@ -261,7 +262,7 @@ async function setTrips(ids){
   for(const p of PAL)for(const c of p.cl){const o=get(c.c);o.v+=c.v;o.items.push({b:p.b,p:p.p,loc:c.loc||p.loc,v:c.v,raw:c.raw,doc:c.doc,solo:p.cl.every(x=>x.c===c.c),prod:p.prod,tot:p.tot,virtual:p.virtual,regs:c.regs||[]})}
   for(const e of EXT)for(const cc of (e.clientes||(e.cliente?[e.cliente]:[])))get(cc).extras.push(e);
   for(const m of MAN)get(m.c).mans.push(m);
-  for(const r of REG)get(r.c).regs.push(r);
+  for(const r of REG){if(r.palreg){const ps=PAL.filter(p=>p.b===r.b&&r.pallets?.includes(p.p));const cs=new Set(ps.flatMap(p=>p.cl.map(c=>c.c)));for(const n of cs)get(n).regs.push(r)}else get(r.c).regs.push(r)}
   for(const b in ATO)ATO[b].itens.forEach((it,i)=>{if(it.achado)(get(it.cliente).ato??=[]).push({...it,b,i})});
   CL=Object.values(C).sort((a,b)=>a.nome.localeCompare(b.nome,'pt'));
   for(const c of CL){c.boats=[...new Set([...c.items.map(i=>i.b),...c.extras.map(e=>e.b),...c.regs.map(r=>r.b),...c.mans.map(m=>m.b)])];c.mv=c.mans.reduce((a,m)=>a+(m.vols||0),0);c.nloc=new Set([...c.items.map(i=>i.b+i.loc),...c.extras.map(e=>e.b+e.loc),...c.regs.map(r=>r.b+r.loc)]).size;c.np=new Set(c.items.map(i=>i.b+i.p)).size+c.extras.length;c.nf=c.regs.filter(r=>r.foto).length;c.nloc=c.nloc}
@@ -298,8 +299,27 @@ function plan(counts,unit){
     +neutral(16,292,188,92,'tanques / máquinas',c2)+zone('meio',16,386,188,120,'Porão do|meio',c2)+zone('porao_popa',16,508,188,58,'Porão da|popa',c2));
   return `<div class="plan" aria-label="Planta do ALRO com a carga por área"><figure><figcaption>Convés principal</figcaption>${deck}</figure><figure><figcaption>Porões</figcaption>${hold}</figure></div>`;
 }
+const AHULL='M14 34 H600 C668 34 724 62 748 128 C724 194 668 222 600 222 H14 Z';
+function deckPlan(counts,unit){
+  // vista de cima do Ambipar 440 (planta da conferência): popa à esquerda, proa à direita, lado esquerdo em cima
+  const on=k=>fmt(counts[k],unit).length>0,u=Math.random().toString(36).slice(2,7),cid='a'+u;
+  const X0=150,CW=90,Y0=40,RH=88;let cells='';
+  for(let i=1;i<=10;i++){const col=(i-1)>>1,row=i%2?0:1,k='c'+i,x=X0+col*CW,y=Y0+row*RH,o=on(k);
+    cells+=`<rect class="pz${o?' on':''}" x="${x+2}" y="${y+2}" width="${CW-4}" height="${RH-4}" rx="6"><title>${esc(LN[k])}</title></rect>`+(o?`<path class="pk" d="M${x+CW/2-11} ${y+RH/2} l8 8 l15 -16"/>`:'')}
+  const allOn=on('conves');
+  const cast=on('castelo');
+  return `<svg viewBox="0 0 760 262" role="img" aria-label="Planta do Ambipar 440 com o local da carga destacado"><defs><clipPath id="${cid}"><path d="${AHULL}"/></clipPath></defs>
+  <path d="${AHULL}" class="hull"/>
+  <g clip-path="url(#${cid})"><rect class="pn" x="14" y="34" width="132" height="188"/><rect class="pz${cast?' on':''}" x="604" y="34" width="150" height="188"/>${allOn?`<rect class="pz on" x="${X0}" y="${Y0}" width="${CW*5}" height="${RH*2}" rx="6" opacity=".55"/>`:''}</g>
+  <text class="pnl" x="80" y="132" text-anchor="middle">casario</text>
+  ${cells}
+  <text class="pl${cast?' pon':''}" x="664" y="124" text-anchor="middle"><tspan x="664">Castelo</tspan><tspan x="664" dy="13">de proa</tspan></text>
+  ${cast?`<path class="pk" d="M653 150 l8 8 l15 -16"/>`:''}
+  <text class="zl" x="${X0}" y="24">lado esquerdo</text><text class="zl" x="${X0}" y="248">lado direito</text>
+  <text class="zl" x="14" y="248">← POPA</text><text class="zl" x="748" y="248" text-anchor="end">PROA →</text></svg>`}
 function ship(b,counts,unit){
   if(L(b).plan)return plan(counts,unit);
+  if(L(b).deck)return deckPlan(counts,unit);
   const z=(id,x,y,w,h,lab)=>{const n=fmt(counts[id],unit);const two=n.length>1;return `<rect class="zone${n.length?' on':''}" x="${x}" y="${y}" width="${w}" height="${h}" rx="8"/><text class="zl" x="${x+w/2}" y="${y+20}" text-anchor="middle">${lab}</text><text class="zn" x="${x+w/2}" y="${y+h/2+(two?2:16)}" text-anchor="middle">${n[0]||'—'}</text>${two?`<text class="zs" x="${x+w/2}" y="${y+h/2+30}" text-anchor="middle">${n[1]}</text>`:''}`};
   return `<svg viewBox="0 0 760 286" role="img" aria-label="Esquema do barco com a carga por área">
   <path d="M20 40 H520 C610 40 690 100 735 143 C690 186 610 246 520 246 H20 Z" class="hull"/>
@@ -315,7 +335,7 @@ function rCli(){
   M.innerHTML=`<div class="grid"><nav class="list" aria-label="Clientes">${Lc.map(c=>`<button data-c="${esc(c.nome)}" aria-current="${c.nome===sel}"><b>${esc(c.nome)}${c.ato?'<span class="tag ato">Ato da entrega</span>':''}</b><span class="n">${c.v||(c.mv?c.mv+'<small> man.</small>':(c.regs.length?c.regs.length+'<small> reg.</small>':'—'))}</span><small>${multi()?`${c.boats.length} barco${c.boats.length>1?'s':''} · `:''}${c.np?`${c.np} pallet${c.np>1?'s':''} · `:''}${c.nloc?`${c.nloc} local${c.nloc>1?'is':''}`:'sem local no mapa'}${c.nf?` · 📷 ${c.nf}`:''}${c.mans.length?` · 📄 ${c.mans.length}`:''}</small></button>`).join('')||'<p class="empty" style="padding:16px">Nenhum cliente encontrado.</p>'}</nav><section id="det"></section></div>`;
   detail();
 }
-function regCard(r){return `<button class="rc" data-r="${esc(r.b+'|'+r.reg)}">${r.foto?`<span class="th" data-f="${esc(r.foto)}" data-i="${r.iter}"></span>`:'<span class="th none">sem foto</span>'}<span class="ri"><b>${esc(r.tipo||'Carga')}</b>${r.qtd!=null?`<span class="q"> · ${esc(un(r.qtd,r.unid))}</span>`:''}<small>${r.nf&&r.nf!=='-'?'NF '+esc(r.nf)+' · ':''}${esc(r.setor||'Setor não informado')}${r.nivel?' · '+esc(r.nivel):''}${r.pallets?.length?' · pallet '+r.pallets.map(esc).join(', '):''}</small>${r.obs?`<small>${esc(r.obs)}</small>`:''}${r.cond&&r.cond!=='Bom estado'?`<span class="tag w">${esc(r.cond)}</span>`:''}</span></button>`}
+function regCard(r){return `<button class="rc" data-r="${esc(r.b+'|'+r.reg)}">${r.foto?`<span class="th" data-f="${esc(r.foto)}" data-i="${r.iter}"></span>`:'<span class="th none">sem foto</span>'}<span class="ri"><b>${r.palreg?'Foto do pallet · ':''}${esc(r.tipo||'Carga')}</b>${r.qtd!=null?`<span class="q"> · ${esc(un(r.qtd,r.unid))}</span>`:''}<small>${r.nf&&r.nf!=='-'&&!r.palreg?'NF '+esc(r.nf)+' · ':''}${esc(r.setor||'Setor não informado')}${r.nivel?' · '+esc(r.nivel):''}${r.pallets?.length?' · pallet '+r.pallets.map(esc).join(', '):''}</small>${r.obs?`<small>${esc(r.obs)}</small>`:''}${r.cond&&r.cond!=='Bom estado'?`<span class="tag w">${esc(r.cond)}</span>`:''}</span></button>`}
 function detail(){
   const D=document.getElementById('det');if(!sel){D.innerHTML='';return}
   const c=C[sel];
@@ -353,7 +373,7 @@ function rObs(){M.innerHTML=`<h2 class="sec">Pendências para conferir</h2>`+ACT
 // visualizador de fotos
 const VW=document.getElementById('vw'),VI=document.getElementById('vi');let VL=[],VK=0;
 async function openV(list,k){VL=list;VK=k;VW.hidden=false;document.body.style.overflow='hidden';showV()}
-async function showV(){const r=VL[VK];document.getElementById('vc').textContent=`${VK+1} de ${VL.length}`;document.getElementById('vt').innerHTML=`<b>${esc(r.c)}</b> · ${esc(r.tipo||'Carga')}${r.qtd!=null?' · '+esc(un(r.qtd,r.unid)):''}<br>${r.nf&&r.nf!=='-'?'NF '+esc(r.nf)+' · ':''}${esc(r.setor||'Setor não informado')} · ${esc(r.cond||'')}${r.pallets?.length?' · pallet '+r.pallets.map(esc).join(', '):''}${r.obs?'<br>'+esc(r.obs):''}`;VI.removeAttribute('src');VI.alt='Carregando foto';if(r.foto){try{VI.src=await photo(r.foto,r.iter);VI.alt=`Foto: ${r.c}, ${r.tipo||''}`}catch(e){VI.alt='Foto indisponível'}}else VI.alt='Sem foto'}
+async function showV(){const r=VL[VK];document.getElementById('vc').textContent=`${VK+1} de ${VL.length}`;document.getElementById('vt').innerHTML=`<b>${esc(r.c)}</b> · ${esc(r.tipo||'Carga')}${r.qtd!=null?' · '+esc(un(r.qtd,r.unid)):''}<br>${r.nf&&r.nf!=='-'&&!r.palreg?'NF '+esc(r.nf)+' · ':''}${esc(r.setor||'Setor não informado')} · ${esc(r.cond||'')}${r.pallets?.length?' · pallet '+r.pallets.map(esc).join(', '):''}${r.obs?'<br>'+esc(r.obs):''}`;VI.removeAttribute('src');VI.alt='Carregando foto';if(r.foto){try{VI.src=await photo(r.foto,r.iter);VI.alt=`Foto: ${r.c}, ${r.tipo||''}`}catch(e){VI.alt='Foto indisponível'}}else VI.alt='Sem foto'}
 function closeV(){VW.hidden=true;document.body.style.overflow=''}
 document.getElementById('vx').onclick=closeV;document.getElementById('vp').onclick=()=>{VK=(VK-1+VL.length)%VL.length;showV()};document.getElementById('vn').onclick=()=>{VK=(VK+1)%VL.length;showV()};
 addEventListener('keydown',e=>{if(VW.hidden)return;if(e.key==='Escape')closeV();if(e.key==='ArrowLeft')document.getElementById('vp').click();if(e.key==='ArrowRight')document.getElementById('vn').click()});

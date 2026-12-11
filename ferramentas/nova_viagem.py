@@ -112,6 +112,18 @@ def unify(data):
         if e.get('cliente') in mp: e['cliente']=mp[e['cliente']]
         if e.get('clientes'): e['clientes']=[mp.get(z,z) for z in e['clientes']]
     return mp
+# Ambipar 440: convés principal em 10 posições (planta da conferência: ímpares do lado esquerdo, pares do direito, da popa para a proa) + castelo de proa.
+# No site aparece só o nome da posição, sem o número da área, para não confundir com número de pallet ou quantidade.
+_COL=['junto ao casario','meio-ré','meio','meio-vante','junto ao castelo']
+SETOR_NOME={f'c{i}':('Convés esquerdo' if i%2 else 'Convés direito')+' · '+_COL[(i-1)//2] for i in range(1,11)}
+SETOR_NOME.update({'castelo':'Castelo de proa','conves':'Convés'})
+def setor_loc(setor):
+    x=n(setor or '')
+    m=re.fullmatch(r'CONVES\s*(\d{1,2})',x)
+    if m and 1<=int(m.group(1))<=10: return 'c'+m.group(1).lstrip('0')
+    if x.startswith('CASTELO'): return 'castelo'
+    if x=='CONVES': return 'conves'
+    return 'sem'
 def _key(pw,salt,it): return PBKDF2HMAC(algorithm=hashes.SHA256(),length=32,salt=salt,iterations=it).derive(pw.encode())
 def decrypt(obj,pw):
     d=base64.b64decode
@@ -156,15 +168,23 @@ def main():
             cs=extra_clients(e['desc']);e['cliente']=cs[0] if cs else None
             if len(cs)>1: e['clientes']=cs
     unk=set();out=[];avisos=[]
-    SET={'Convés':'conves','Castelo de proa':'castelo'}
-    for r in regs: r['c']=canon(r['cliente'],unk);r['loc']=SET.get(r['setor'],'sem');r['pallets']=[]
+    for r in regs:
+        r['c']=canon(r['cliente'],unk);r['loc']=setor_loc(r['setor']);r['pallets']=[]
+        r['setor']=SETOR_NOME.get(r['loc'],r['setor'])  # nome por posição, sem o número da área
+        # registro cuja "nota fiscal" é o número de um pallet (ex.: Além Mar Transportes 5621) = foto do pallet inteiro
+        if (r['nf'] or '').strip() in pal or (r['nf'] or '').strip() in rel: r['palreg']=(r['nf'] or '').strip()
     if regs:
         for k in rel:
             if k in pal: continue
-            hit=[r for r in regs if k in r.get('pallets_obs',[])]
+            hit=[r for r in regs if k in r.get('pallets_obs',[]) or r.get('palreg')==k]
             if hit:
                 r=hit[0];r['pallets'].append(k)
-                extra.append({'loc':r['loc'],'pallet':k,'desc':f"{r.get('tipo') or 'Carga'} – {r['cliente']} (registro {r['reg']}, sem folha)",'cliente':r['c'],'nivel':r.get('nivel','')})
+                pr=bool(r.get('palreg'))
+                extra.append({'loc':r['loc'],'pallet':k,'desc':f"{r.get('tipo') or 'Carga'} – "+('pallet fotografado' if pr else r['cliente'])+f" (registro {r['reg']}, sem folha)",'cliente':None if pr else r['c'],'nivel':r.get('nivel','')})
+                if pr: r['c']=f'Pallet {k}'
+                for r2 in hit[1:]:
+                    if r2.get('palreg')==k and r2['loc']!=r['loc']: avisos.append(f"Pallet {k} (sem folha) aparece em dois setores nas fotos: {r['setor']} e {r2['setor']}. Ficou no primeiro.")
+                    if r2.get('palreg')==k: r2['pallets'].append(k);r2['c']=f'Pallet {k}'
             else:
                 extra.append({'loc':'sem','pallet':k,'desc':'Pallet listado no mapa, sem folha','cliente':None})
     def nfs(s): return set(re.findall(r'\d{2,}',s or ''))
@@ -178,6 +198,7 @@ def main():
     if regs:
         # cada registro com foto procura a(s) linha(s) de pallet com a mesma NF
         for r in regs:
+            if r.get('palreg'): continue
             rn=nfs(r['nf']);cand=[]
             for k,cl in built.items():
                 if k not in pos: continue
@@ -201,6 +222,19 @@ def main():
             if k not in pos or pal[k].get('virtual'): continue
             locs=[x['loc'] for x in cl if 'loc' in x]
             if locs: pos[k]=max(set(locs),key=locs.count)
+        # fotos de pallet inteiro: o pallet e todos os clientes dele ficam no setor da foto
+        visto={}
+        for r in regs:
+            k=r.get('palreg')
+            if not k or k not in built: continue
+            r['c']=f'Pallet {k}';r['palreg']=True
+            if k not in r['pallets']: r['pallets'].append(k)
+            if k in visto:
+                for x in built[k]: x.setdefault('regs',[]).append(r['reg'])
+                if visto[k]['loc']!=r['loc']: avisos.append(f"Pallet {k} aparece em dois setores nas fotos: {visto[k]['setor']} e {r['setor']}. Ficou no primeiro; conferir.")
+                continue
+            visto[k]=r;pos[k]=r['loc']
+            for x in built[k]: x['loc']=r['loc'];x.setdefault('regs',[]).append(r['reg'])
     for k,v in pal.items():
         cl=built[k]
         s=sum(c['v'] for c in cl)
@@ -212,7 +246,9 @@ def main():
     out.sort(key=lambda x:(len(x['p']),x['p']))
     data={'layout':layout,'pallets':out,'extras':extra,'notas':avisos+o.nota}
     if regs:
-        data['registros']=[{k2:r.get(k2) for k2 in ['reg','c','cliente','nf','tipo','qtd','unid','cond','setor','nivel','loc','obs','status','pallets','foto']} for r in regs]
+        for r in regs:
+            if r.get('palreg'): r['palreg']=True
+        data['registros']=[{k2:r.get(k2) for k2 in ['reg','c','cliente','nf','tipo','qtd','unid','cond','setor','nivel','loc','obs','status','pallets','foto','palreg']} for r in regs]
     vid=(o.navio+'-vg'+o.viagem.split('/')[0]).lower().replace(' ','-')
     os.makedirs(os.path.join(o.site,'viagens'),exist_ok=True)
     arq=vid+'.json'

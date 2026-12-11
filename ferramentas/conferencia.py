@@ -13,6 +13,19 @@ def pallets_relacao(pdf):
             seg=re.sub(r'total:\s*\d+\s*pallet\(s\)','',seg)
             return list(dict.fromkeys(re.findall(r'\b(\d{3,5})\b',seg)))
     return []
+def _caixas(pdf,pg):
+    """Uma caixa por registro: da linha 'Registro N' anterior (na mesma coluna) até a deste registro.
+    Serve para o relatório antigo (4 quadrantes fixos) e o novo (cartões mais altos)."""
+    bb=subprocess.run(['pdftotext','-f',str(pg),'-l',str(pg),'-bbox',pdf,'-'],capture_output=True,text=True).stdout
+    ws=[(float(a),float(b),float(c)) for a,b,c in re.findall(r'<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="[\d.]+" yMax="([\d.]+)">Registro</word>',bb)]
+    if not ws: return [(0,60,297,365),(298,60,297,365),(0,425,297,365),(298,425,297,365)]
+    out=[]
+    for col in (0,1):
+        ys=sorted(y2 for x,y1,y2 in ws if (x>=298)==bool(col))
+        top=62
+        for y2 in ys:
+            out.append((y2,col,(298*col,int(top),297,int(y2+3-top))));top=y2+4
+    return [b for _,_,b in sorted(out)]
 def registros(pdf,fotos_dir):
     os.makedirs(fotos_dir,exist_ok=True)
     N=int(re.search(r'Pages:\s+(\d+)',subprocess.run(['pdfinfo',pdf],capture_output=True,text=True).stdout).group(1))
@@ -23,8 +36,8 @@ def registros(pdf,fotos_dir):
         hd=re.search(r'^(.*?)\s*·\s*REGISTROS',full,re.M)
         setor_pg={'CONVÉS':'Convés','CASTELO DE PROA':'Castelo de proa'}.get(hd.group(1).strip().upper(),hd.group(1).strip().title()) if hd else ''
         recs=[]
-        for (x,y) in [(0,60),(298,60),(0,425),(298,425)]:
-            body=_t(pdf,pg,(x,y,297,365))
+        for (x,y,w,h) in _caixas(pdf,pg):
+            body=_t(pdf,pg,(x,y,w,h))
             m=re.search(r'Registro (\d+) · ([A-ZÇÃÉ]+)',body)
             if not m: continue
             lines=[l.strip() for l in body[:m.start()].split('\n') if l.strip()]

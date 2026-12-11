@@ -5,6 +5,7 @@ Site da equipe para localizar a carga de cada cliente no barco.
 - Abre já com todos os barcos que chegam no porto na data mais recente; no topo dá para incluir ou tirar viagens.
 - Só entram os pallets que estão no mapa de carga (mais a carga solta, nos mapas com conferência fotográfica).
 - Fotos da conferência e manifestos (ver e baixar) ficam na tela de cada cliente.
+- Ambipar 440: planta do convés principal (10 posições + castelo de proa, conforme o desenho da conferência). No site aparece só o local destacado e o nome da posição (lado esquerdo/direito · junto ao casario, meio-ré, meio, meio-vante, junto ao castelo), sem número de área, para não confundir com número ou quantidade de pallet. Fotos de pallet (registro com o nº do pallet no lugar da NF) valem para todos os clientes do pallet.
 - ALRO: planta com Convés principal (convés superior, tejupá, convés esquerdo/direito, popa) e Porões (refrigerada, porão da frente, porão do meio, porão da popa).
 - Tudo protegido pela senha da equipe: dados, fotos e lista de clientes são criptografados.
 
