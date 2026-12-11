@@ -26,6 +26,34 @@ def _caixas(pdf,pg):
         for y2 in ys:
             out.append((y2,col,(298*col,int(top),297,int(y2+3-top))));top=y2+4
     return [b for _,_,b in sorted(out)]
+def _fotos_por_posicao(pdf,pg,recs,fotos_dir):
+    import fitz
+    doc=_DOC.setdefault(pdf,fitz.open(pdf));page=doc[pg-1]
+    imgs=[]
+    for info in page.get_image_info(xrefs=True):
+        x0,y0,x1,y1=info['bbox']
+        if info['xref'] in _comum(doc) or (x1-x0)>400: continue   # desenho do convés repetido em todas as páginas
+        imgs.append(((x0+x1)/2,(y0+y1)/2,info['xref']))
+    usados=set()
+    for d in recs:
+        x,y,w,h=d.pop('_box')
+        cand=[im for im in imgs if x<=im[0]<x+w and y-20<=im[1]<=y+h and im[2] not in usados]
+        if len(cand)!=1:
+            d['foto_aviso']=f'{len(cand)} fotos na área do registro';
+            if not cand: continue
+        cand.sort(key=lambda im:im[1]);xr=cand[0][2];usados.add(xr)
+        pix=fitz.Pixmap(doc,xr)
+        if pix.n-pix.alpha>=4: pix=fitz.Pixmap(fitz.csRGB,pix)
+        tmp=os.path.join(fotos_dir,'_x.png');pix.save(tmp)
+        im=Image.open(tmp).convert('RGB');im.thumbnail((1000,1000))
+        fn=os.path.join(fotos_dir,f'r{d["reg"]:03d}.jpg');im.save(fn,'JPEG',quality=68,optimize=True,progressive=True);d['foto']=os.path.basename(fn);os.remove(tmp)
+_DOC={};_COM={}
+def _comum(doc):
+    if id(doc) not in _COM:
+        from collections import Counter
+        c=Counter(i['xref'] for p in doc for i in p.get_image_info(xrefs=True))
+        _COM[id(doc)]={x for x,n in c.items() if n>3}
+    return _COM[id(doc)]
 def registros(pdf,fotos_dir):
     os.makedirs(fotos_dir,exist_ok=True)
     N=int(re.search(r'Pages:\s+(\d+)',subprocess.run(['pdfinfo',pdf],capture_output=True,text=True).stdout).group(1))
@@ -55,17 +83,9 @@ def registros(pdf,fotos_dir):
                 else:
                     d['obs']=(d['obs']+' · ' if d['obs'] else '')+l
                     if re.fullmatch(r'(Pallet\s*)?\d{4}(\s*/\s*\d{4})*',l.strip()): d['pallets_obs']+=re.findall(r'\d{4}',l)
-            recs.append(d)
-        tmp=os.path.join(fotos_dir,f'_raw{pg:03d}')
-        subprocess.run(['pdfimages','-f',str(pg),'-l',str(pg),'-j',pdf,tmp],check=True)
-        files=sorted(f for f in os.listdir(fotos_dir) if f.startswith(f'_raw{pg:03d}'))
-        files=[f for f in files if Image.open(os.path.join(fotos_dir,f)).mode!='L']
-        for i,d in enumerate(recs):
-            if i<len(files):
-                im=Image.open(os.path.join(fotos_dir,files[i])).convert('RGB');im.thumbnail((1000,1000))
-                fn=os.path.join(fotos_dir,f'r{d["reg"]:03d}.jpg');im.save(fn,'JPEG',quality=68,optimize=True,progressive=True);d['foto']=os.path.basename(fn)
-        for f in os.listdir(fotos_dir):
-            if f.startswith('_raw'): os.remove(os.path.join(fotos_dir,f))
+            d['_box']=(x,y,w,h);recs.append(d)
+        # foto de cada registro pela POSIÇÃO na página (a página também traz o desenho do convés, que não é foto de carga)
+        _fotos_por_posicao(pdf,pg,recs,fotos_dir)
         for d in recs:
             if d['nf'].startswith('Tipo:'): d['tipo']=d['tipo'] or d['nf'].split(':',1)[1].strip();d['nf']='-'
             if d['unid']=='big': d['unid']='big bag'
