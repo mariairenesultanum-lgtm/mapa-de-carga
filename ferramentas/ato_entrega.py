@@ -34,7 +34,7 @@ def ler_extrato(path):
         if 'TITULOS EM ABERTO' not in nv.n(t):
             if i==0: capa=i
             continue
-        razao=re.search(r'Raz[ãa]o:[ \t]*(.+)',t).group(1).strip();fant=re.search(r'Fantasia:[ \t]*(.+)',t).group(1).strip()
+        razao=re.search(r'Raz[ãa]o:[ \t]*(.+)',t).group(1).strip();fant=(re.search(r'Fantasia:[ \t]*(.*)',t) or [None,''])[1].strip()
         tot=re.search(r'Totais\s+([\d.,]+)\s+([\d.,]+)\s+([\d.,]+)\s+([\d.,]+)',t)
         nt=re.search(r'Titulos Impressos:\s*(\d+)',t)
         out.append({'pag':i,'razao':razao,'fantasia':fant,'total':'R$ '+tot.group(4) if tot else '','original':'R$ '+tot.group(1) if tot else '','titulos':int(nt.group(1)) if nt else None,
@@ -105,7 +105,9 @@ def main():
         usados=set()
         for it in itens:
             kr=base(it['raw'])
-            cand=[e for e in ex if any(key(e[f]).startswith(kr) or kr.startswith(key(e[f])) for f in ('razao','fantasia'))]
+            cand=[e for e in ex if any(key(e[f]) and (key(e[f]).startswith(kr) or kr.startswith(key(e[f]))) for f in ('razao','fantasia'))]
+            if not cand:  # nome da lista diferente do extrato: tenta pelo nome do cliente na viagem
+                kc=key(it['cliente']);cand=[e for e in ex if kc and any(key(e[f]) and (key(e[f]).startswith(kc) or kc.startswith(key(e[f]))) for f in ('razao','fantasia'))]
             if len(cand)!=1: print('  Extrato não encontrado para',it['raw'],f'({len(cand)} candidatos)');continue
             e=cand[0];usados.add(e['pag'])
             fn=f"e{it.get('man') or slug(it['raw'])}.bin"
