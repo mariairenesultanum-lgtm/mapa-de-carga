@@ -261,18 +261,24 @@ const IMG={};
 async function photo(path,iter){if(!IMG[path])IMG[path]=(async()=>{const r=await fetch('viagens/'+path);if(!r.ok)throw new Error('foto');const b=new Uint8Array(await r.arrayBuffer());const key=await keyFor(b.slice(0,16),iter);const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(16,28)},key,b.slice(28));return URL.createObjectURL(new Blob([pt],{type:'image/jpeg'}))})();return IMG[path]}
 async function getJSON(u){const r=await fetch(u,{cache:'no-cache'});if(!r.ok)throw new Error('http '+r.status);return r.json()}
 const T=id=>TRIPS.find(t=>t.id===id);
-// Viagem ANTIGA = já tem viagem mais nova do mesmo barco, ou o Radar Noronha mostra que o barco já desatracou de Noronha.
+// Viagem ANTIGA = passaram 2 dias desde que o barco desatracou de Noronha (Radar Noronha), tempo de a equipe entregar.
+// Sem a hora da desatracação no Radar: vira antiga quando chega a data da viagem seguinte do mesmo barco.
 // Para forçar: "situacao":"antiga" ou "situacao":"atual" na viagem, em viagens/viagens.json.
 let RADAR=null;
 const RADAR_OK=(async()=>{try{const c=new AbortController(),k=setTimeout(()=>c.abort(),8000);const r=await fetch('/radar-noronha/viagens.json',{cache:'no-cache',signal:c.signal});clearTimeout(k);if(!r.ok)return;const j=await r.json();if(Array.isArray(j)){RADAR=j;if(PW&&TRIPS.length&&ACT.length)drawChips()}}catch(e){}})();
 const dia=t=>{const m=[...String(t.data||'').matchAll(/(\d\d)\/(\d\d)\/(\d{4})/g)].pop();return m?Date.UTC(+m[3],+m[2]-1,+m[1]):null};
-function saiuDeNoronha(t){
-  const d0=dia(t);if(!RADAR||d0==null)return false;
+const DIAS_ENTREGA=2;
+function desatracou(t){
+  const d0=dia(t);if(!RADAR||d0==null)return null;
   let best=null,bd=1e9;
   for(const v of RADAR){if(norm(v.embarcacao)!==norm(t.navio)||!v.saida_continente)continue;const p=v.saida_continente.slice(0,10).split('-').map(Number),df=(Date.UTC(p[0],p[1]-1,p[2])-d0)/864e5;if(df<-2||df>5)continue;if(Math.abs(df)<bd){bd=Math.abs(df);best=v}}
-  return !!best&&(best.situacao_viagem==='Completa'||(!!best.desatracacao&&new Date(best.desatracacao+':00-03:00')<new Date()));
+  const h=best?.desatracacao?Date.parse(best.desatracacao.slice(0,16)+':00-03:00'):NaN;return isNaN(h)?null:h;
 }
-const antiga=t=>t.situacao?t.situacao==='antiga':TRIPS.some(o=>o!==t&&o.navio===t.navio&&(dia(o)||0)>(dia(t)||0))||saiuDeNoronha(t);
+const antiga=t=>{
+  if(t.situacao)return t.situacao==='antiga';
+  const h=desatracou(t);if(h!=null)return Date.now()>=h+DIAS_ENTREGA*864e5;
+  return TRIPS.some(o=>o!==t&&o.navio===t.navio&&(dia(o)||0)>(dia(t)||0)&&Date.now()>=dia(o)+3*36e5);
+};
 const atuais=()=>TRIPS.filter(t=>!antiga(t));
 let OLDOPEN=null;
 const L=b=>LAY[CACHE[b]?.layout]||LAY.alro;

@@ -3,7 +3,7 @@
 Site da equipe para localizar a carga de cada cliente no barco.
 
 - Abre na viagem atual mais recente. No topo ficam as **Viagens atuais**, em destaque; as outras ficam recolhidas em **Viagens antigas**.
-- Uma viagem vira antiga sozinha quando entra viagem mais nova do mesmo barco ou quando o Radar Noronha (`/radar-noronha/viagens.json`) mostra que o barco já desatracou. Para forçar, pôr `"situacao":"antiga"` ou `"situacao":"atual"` na viagem em `viagens/viagens.json`.
+- Uma viagem vira antiga sozinha 2 dias depois que o barco desatraca de Noronha, pelo Radar Noronha (`/radar-noronha/viagens.json`); é o tempo da entrega. Se o Radar não tiver a hora da desatracação, vira antiga na data da viagem seguinte do mesmo barco. Para forçar, pôr `"situacao":"antiga"` ou `"situacao":"atual"` na viagem em `viagens/viagens.json`.
 - Só entram os pallets que estão no mapa de carga (mais a carga solta, nos mapas com conferência fotográfica).
 - Fotos da conferência e manifestos (ver e baixar) ficam na tela de cada cliente.
 - Ambipar 440: planta do convés principal (10 posições + castelo de proa, conforme o desenho da conferência). No site aparece só o local destacado e o nome da posição (lado esquerdo/direito · junto ao casario, meio-ré, meio, meio-vante, junto ao castelo), sem número de área, para não confundir com número ou quantidade de pallet. Fotos de pallet (registro com o nº do pallet no lugar da NF) valem para todos os clientes do pallet.

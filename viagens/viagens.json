@@ -34,7 +34,8 @@
    "data": "08/12/2026",
    "rota": "Recife x Fernando de Noronha",
    "chegada": "2026-12-12",
-   "arquivo": "ambipar-440-vg36.json"
+   "arquivo": "ambipar-440-vg36.json",
+   "situacao": "antiga"
   }
  ]
 }
