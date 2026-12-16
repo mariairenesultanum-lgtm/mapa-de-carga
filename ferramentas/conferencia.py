@@ -13,6 +13,10 @@ def pallets_relacao(pdf):
             seg=re.sub(r'total:\s*\d+\s*pallet\(s\)','',seg)
             return list(dict.fromkeys(re.findall(r'\b(\d{3,5})\b',seg)))
     return []
+def pallets_desenho(pdf):
+    """Pallets citados pelo número nas tabelas do desenho por camada ('5723  Convés  2º  Col. ...')."""
+    t=subprocess.run(['pdftotext','-layout',pdf,'-'],capture_output=True,text=True).stdout
+    return {a:b.strip() for a,b in re.findall(r'^\s*(\d{4})\s{2,}(\S.*?)\s{2,}\dº\s+Col\.',t,re.M)}
 def _caixas(pdf,pg):
     """Uma caixa por registro: da linha 'Registro N' anterior (na mesma coluna) até a deste registro.
     Serve para o relatório antigo (4 quadrantes fixos) e o novo (cartões mais altos)."""

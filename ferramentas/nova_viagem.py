@@ -12,14 +12,14 @@ from cryptography.hazmat.primitives import hashes
 ITER=250000
 def txt(pdf): return subprocess.run(['pdftotext','-layout',pdf,'-'],capture_output=True,text=True,check=True).stdout
 def n(s): return re.sub(r'\s+',' ',''.join(c for c in unicodedata.normalize('NFD',s.upper()) if unicodedata.category(c)!='Mn').replace('.',' ')).strip()
-R=[]  # lista de clientes carregada de clientes.json, criptografada com a senha
+R=[]  # lista de clientes carregada de clientes.json, criptografada com a senha (padrão terminado em espaço = palavra inteira: 'JULIA ' não pega JULIANA)
 SUF=r'\s+(LTDA?\.?|LT|LTD|EIRELI|ME|S/?A|-\s*ME.*)$'
 def canon(raw,unk):
     x=n(raw)
     for c,pats in R:
-        if any(p in x for p in pats): return c
+        if any(p in x+' ' for p in pats): return c
     unk.add(raw)
-    s=raw.strip()
+    s=re.sub(r'\s+',' ',raw).strip()
     for _ in range(3): s=re.sub(SUF,'',s,flags=re.I).strip(' -')
     if not s.isupper(): return s
     w=s.title().split(' ')
@@ -62,7 +62,7 @@ def parse_word(text,pal):
             if c: cl.append({'cliente':c.group(1).strip(),'vols':int(c.group(2)),'docs':''})
             elif cl: cl[-1]['cliente']+=' '+s
         pal[num]={'produtos':prod,'clientes':cl,'total':tot}
-LOCS={'PORAO DA FRENTE':'frente','PORAO DO MEIO':'meio','PORAO POPA':'porao_popa','PORAO DA POPA':'porao_popa','PORAO DE POPA':'porao_popa','REFRIGERADA':'refrigerada','CAMARA REFRIGERADA':'refrigerada','CONVES SUPERIOR':'superior','CONVES DIREITO':'direito','CONVES ESQUERDO':'esquerdo','TEJUPA':'tejupa','POPA':'popa','CONVES POPA':'popa','CONTAINER CONGELADO':'container_congelado','CONVES':'conves_sl','LOCAL NAO INFORMADO':'sem'}
+LOCS={'PORAO DA FRENTE':'frente','PORAO DO MEIO':'meio','PORAO POPA':'porao_popa','PORAO DA POPA':'porao_popa','PORAO DE POPA':'porao_popa','REFRIGERADA':'refrigerada','CAMARA REFRIGERADA':'refrigerada','CONVES SUPERIOR':'superior','CONVES DIREITO':'direito','CONVES ESQUERDO':'esquerdo','TEJUPA':'tejupa','POPA':'popa','CONVES POPA':'popa','CONTAINER CONGELADO':'container_congelado','CAMARA DE CONGELADOS':'container_congelado','CAMARA CONGELADOS':'container_congelado','CAMARA RESFRIADA':'refrigerada','CAMARA DE RESFRIADOS':'refrigerada','CONVES':'conves_sl','LOCAL NAO INFORMADO':'sem'}
 def parse_mapa(text,pal):
     cur=None;pos={};extra=[]
     for l in text.splitlines():
@@ -74,6 +74,8 @@ def parse_mapa(text,pal):
             num=m.group(1)
             if len(num)>3 and num.startswith('00'): num=num[1:]
             if len(num)<3: num=num.zfill(3)
+            if num in pal and pos.get(num,cur)!=cur:  # mesmo nº em duas áreas: fica na primeira e a outra aparece como repetida
+                extra.append({'loc':cur,'pallet':num,'desc':re.sub(r'\s+',' ',m.group(2)).strip(' –-'),'repetido':pos[num]});continue
             pos[num]=cur
             if num not in pal: extra.append({'loc':cur,'pallet':num,'desc':re.sub(r'\s+',' ',m.group(2)).strip(' –-')})
         else: extra.append({'loc':cur,'pallet':None,'desc':re.sub(r'\s+',' ',s)})
@@ -82,13 +84,13 @@ def extra_clients(desc):
     m=re.search(r'[–-]\s*([^–-]+)$',desc)
     if m and re.search(r'\sE\s',n(m.group(1))):
         parts=[extra_client('– '+p) for p in re.split(r'\s+E\s+',m.group(1).strip())]
-        if all(parts): return parts
+        if all(p in {c for c,_ in R} for p in parts): return parts
     c=extra_client(desc);return [c] if c else []
 def extra_client(desc):
     x=n(desc)
     if re.search(r'CLIENTE\w*\s+DIVER',x): return None
     for c,pats in R:
-        if any(p in x for p in pats): return c
+        if any(p in x+' ' for p in pats): return c
     m=re.search(r'[–-]\s*([^–-]+)$',desc)  # nome depois do último travessão
     return canon(m.group(1).strip(),set()) if m and 'PALLET' not in n(m.group(1)) else None
 def unify(data):
@@ -103,6 +105,10 @@ def unify(data):
     for a_ in names:
         if a_ in known: continue
         ka=key(a_)
+        igual=sorted(b_ for b_ in names if key(b_)==ka)  # só muda acento/caixa: usa um nome só
+        if len(igual)>1:
+            if a_!=igual[-1]: mp[a_]=igual[-1]
+            continue
         if len(ka)<12: continue
         longer=[b_ for b_ in names if b_!=a_ and key(b_).startswith(ka) and len(key(b_))>len(ka)]
         if len(longer)==1: mp[a_]=longer[0]
@@ -116,11 +122,14 @@ def unify(data):
 # No site aparece só o nome da posição, sem o número da área, para não confundir com número de pallet ou quantidade.
 _COL=['junto ao casario','meio-ré','meio','meio-vante','junto ao castelo']
 SETOR_NOME={f'c{i}':('Convés esquerdo' if i%2 else 'Convés direito')+' · '+_COL[(i-1)//2] for i in range(1,11)}
-SETOR_NOME.update({'castelo':'Castelo de proa','conves':'Convés'})
+SETOR_NOME.update({'castelo':'Castelo de proa','conves':'Convés','pv_proa':'Proa',**{f'pv_porao{i}':f'Porão {i}' for i in range(1,6)}})
 def setor_loc(setor):
     x=n(setor or '')
     m=re.fullmatch(r'CONVES\s*(\d{1,2})',x)
     if m and 1<=int(m.group(1))<=10: return 'c'+m.group(1).lstrip('0')
+    m=re.fullmatch(r'PORAO\s*0?([1-5])',x)  # Porto Vale XXI
+    if m: return 'pv_porao'+m.group(1)
+    if x in ('PROA','PORAO DA PROA'): return 'pv_proa'
     if x.startswith('CASTELO'): return 'castelo'
     if x=='CONVES': return 'conves'
     return 'sem'
@@ -157,7 +166,7 @@ def main():
         import sys,tempfile
         sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
         import conferencia
-        layout='ambipar';tmpf=tempfile.mkdtemp()
+        layout='portovale' if 'PORTO' in n(o.navio) else 'ambipar';tmpf=tempfile.mkdtemp()
         regs=conferencia.registros(o.conferencia,tmpf)
         rel=conferencia.pallets_relacao(o.conferencia)
         pos={k:'sem' for k in pal if k in rel or pal[k].get('virtual')}
@@ -168,6 +177,11 @@ def main():
             cs=extra_clients(e['desc']);e['cliente']=cs[0] if cs else None
             if len(cs)>1: e['clientes']=cs
     unk=set();out=[];avisos=[]
+    AREA={'frente':'Porão da frente','meio':'Porão do meio','porao_popa':'Porão da popa','refrigerada':'Refrigerada','superior':'Convés superior','direito':'Convés direito','esquerdo':'Convés esquerdo','tejupa':'Tejupá','popa':'Popa','container_congelado':'Container congelado'}
+    for e in extra:
+        if e.get('repetido'):
+            avisos.append(f"Pallet {e['pallet']} aparece em dois lugares no mapa de carga: {AREA.get(e['repetido'],e['repetido'])} e {AREA.get(e['loc'],e['loc'])}. A folha ficou no primeiro; conferir.")
+            e['desc']+=f" (nº repetido no mapa: também em {AREA.get(e['repetido'],e['repetido'])}; conferir)"
     for r in regs:
         r['c']=canon(r['cliente'],unk);r['loc']=setor_loc(r['setor']);r['pallets']=[]
         r['setor']=SETOR_NOME.get(r['loc'],r['setor'])  # nome por posição, sem o número da área
@@ -214,7 +228,8 @@ def main():
         # sem NF numérica (declaração, pedido): mesmo cliente dentro de pallet de carga solta (virtual)
         for r in regs:
             if r['pallets']: continue
-            cand=[(k,x) for k,cl in built.items() if k in pos and pal[k].get('virtual') for x in cl if x['c']==r['c'] and 'regs' not in x]
+            cand=[(k,x) for k,cl in built.items() if k in pos and pal[k].get('virtual') and not re.search('CONGELAD|RESFRIAD',n(pal[k]['produtos'])) for x in cl if x['c']==r['c'] and 'regs' not in x]
+            if nfs(r['nf']): cand=[kx for kx in cand if kx[1]['v']==r.get('qtd')]  # tem NF e ela não bate: só liga se a quantidade for igual
             if len(cand)>1: cand=[kx for kx in cand if kx[1]['v']==r.get('qtd')] or cand[:1]
             for k,x in cand:
                 x['loc']=r['loc'];x.setdefault('regs',[]).append(r['reg']);r['pallets'].append(k)
@@ -222,6 +237,9 @@ def main():
             if k not in pos or pal[k].get('virtual'): continue
             locs=[x['loc'] for x in cl if 'loc' in x]
             if locs: pos[k]=max(set(locs),key=locs.count)
+        # pallet citado pelo número no desenho das camadas do convés
+        for k,st in conferencia.pallets_desenho(o.conferencia).items():
+            if pos.get(k)=='sem' and not pal[k].get('virtual'): pos[k]=setor_loc(st)
         # fotos de pallet inteiro: o pallet e todos os clientes dele ficam no setor da foto
         visto={}
         for r in regs:

@@ -1,6 +1,24 @@
 {
  "viagens": [
   {
+   "id": "alro-vg62",
+   "navio": "ALRO",
+   "viagem": "62/2026",
+   "data": "14 e 15/12/2026",
+   "rota": "Natal x Fernando de Noronha",
+   "chegada": "2026-12-16",
+   "arquivo": "alro-vg62.json"
+  },
+  {
+   "id": "porto-vale-xxi-vg25",
+   "navio": "PORTO VALE XXI",
+   "viagem": "25/2026",
+   "data": "12/12/2026",
+   "rota": "Recife x Fernando de Noronha",
+   "chegada": "2026-12-13",
+   "arquivo": "porto-vale-xxi-vg25.json"
+  },
+  {
    "id": "alro-vg61",
    "navio": "ALRO",
    "viagem": "61/2026",
