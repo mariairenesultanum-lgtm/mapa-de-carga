@@ -101,12 +101,22 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var
 .err{color:#c0392b!important;font-weight:600;min-height:1.2em}
 .back{margin-bottom:12px}
 input:disabled,select:disabled{opacity:.6}
-.tl{margin:14px 0 6px!important;font:600 13px Montserrat,sans-serif!important;color:#fff!important}.tl span{font:400 12px "Open Sans",sans-serif;color:#cfe6d7}
+.tl{margin:14px 0 8px!important;font:700 16px Montserrat,sans-serif!important;color:#fff!important}.tl span{font:400 12px "Open Sans",sans-serif;color:#cfe6d7}
 .trips{display:flex;flex-wrap:wrap;gap:8px;padding-bottom:4px;scrollbar-width:thin}
 .trips button{flex:none;text-align:left;font:600 14px Montserrat,sans-serif;padding:8px 14px;min-height:48px;border-radius:12px;border:1.5px solid #5d9a73;background:transparent;color:#e6f3ea;cursor:pointer;display:flex;flex-direction:column;justify-content:center}
 .trips button small{font:400 12px "Open Sans",sans-serif;color:#cfe6d7}
 .trips button[aria-pressed=true]{background:#fff;color:#144D2B;border-color:#fff;box-shadow:inset 0 -4px 0 var(--sig)}
 .trips button[aria-pressed=true] small{color:#5a6660}
+.trips.now button:not(.join){min-height:76px;padding:12px 20px 14px;border-radius:16px;font-size:18px;border-width:2px;border-color:#8fc3a2;background:rgba(255,255,255,.09);color:#fff;min-width:170px}
+.trips.now button:not(.join) small{font-size:14px;margin-top:2px}
+.trips.now button:not(.join)[aria-pressed=true]{background:#fff;color:#144D2B;border-color:#fff}
+.trips[hidden]{display:none}
+@media(max-width:600px){.trips.now{display:grid;grid-template-columns:1fr 1fr}.trips.now button:not(.join){min-width:0;min-height:72px;padding:10px 12px 12px;font-size:16px;line-height:1.25}.trips.now button:not(.join) small{font-size:13px}}
+.old{margin-top:10px}.old>button{font:600 14px Montserrat,sans-serif;color:#cfe6d7;background:transparent;border:0;padding:10px 0;min-height:44px;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.old>button i{font-style:normal;display:inline-block;transition:transform .15s}.old>button[aria-expanded=true] i{transform:rotate(90deg)}
+.old .trips button{min-height:44px;padding:6px 12px;font-size:13px;opacity:.92}
+.oldmsg{margin-top:10px;padding:10px 14px;border-radius:12px;background:#fff3e6;color:#5b2c00;font-size:15px;border-left:5px solid var(--sig)}
+.oldmsg button{margin-left:6px;font:700 14px Montserrat,sans-serif;color:#144D2B;background:transparent;border:0;text-decoration:underline;cursor:pointer;min-height:32px}
 .trips .ck{display:inline-grid;place-items:center;width:18px;height:18px;border:2px solid currentColor;border-radius:5px;font-style:normal;font-size:13px;margin-right:6px;vertical-align:-3px}
 .trips button.join{border-style:dashed;justify-content:center;font-size:13px;background:transparent;color:#fff;box-shadow:none}
 .trips button.join[aria-pressed=true]{background:var(--sig);border:1.5px solid var(--sig);color:#fff}
@@ -171,7 +181,9 @@ input:disabled,select:disabled{opacity:.6}
   <div class="brand"><span class="logo"><img src="logo.png" alt="Além Mar Transportes e Navegação"></span></div>
   <h1>Onde está a carga de cada cliente</h1>
   <p class="tl" id="tl">Barcos</p>
-  <div class="trips" id="trips" role="group" aria-label="Viagens"></div>
+  <div class="trips now" id="trips" role="group" aria-label="Viagens atuais"></div>
+  <div class="old" id="old" hidden><button id="oldb" type="button" aria-expanded="false" aria-controls="oldl"></button><div class="trips" id="oldl" role="group" aria-label="Viagens antigas" hidden></div></div>
+  <div class="oldmsg" id="oldmsg" role="status" hidden></div>
   <div class="multi" id="multi" hidden></div>
   <p id="meta"></p>
   <div class="srch"><input id="q" type="search" placeholder="Buscar cliente, nº do pallet ou nota fiscal" autocomplete="off" aria-label="Buscar cliente, pallet ou nota fiscal" disabled></div>
@@ -249,6 +261,20 @@ const IMG={};
 async function photo(path,iter){if(!IMG[path])IMG[path]=(async()=>{const r=await fetch('viagens/'+path);if(!r.ok)throw new Error('foto');const b=new Uint8Array(await r.arrayBuffer());const key=await keyFor(b.slice(0,16),iter);const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(16,28)},key,b.slice(28));return URL.createObjectURL(new Blob([pt],{type:'image/jpeg'}))})();return IMG[path]}
 async function getJSON(u){const r=await fetch(u,{cache:'no-cache'});if(!r.ok)throw new Error('http '+r.status);return r.json()}
 const T=id=>TRIPS.find(t=>t.id===id);
+// Viagem ANTIGA = já tem viagem mais nova do mesmo barco, ou o Radar Noronha mostra que o barco já desatracou de Noronha.
+// Para forçar: "situacao":"antiga" ou "situacao":"atual" na viagem, em viagens/viagens.json.
+let RADAR=null;
+const RADAR_OK=(async()=>{try{const c=new AbortController(),k=setTimeout(()=>c.abort(),8000);const r=await fetch('/radar-noronha/viagens.json',{cache:'no-cache',signal:c.signal});clearTimeout(k);if(!r.ok)return;const j=await r.json();if(Array.isArray(j)){RADAR=j;if(PW&&TRIPS.length&&ACT.length)drawChips()}}catch(e){}})();
+const dia=t=>{const m=[...String(t.data||'').matchAll(/(\d\d)\/(\d\d)\/(\d{4})/g)].pop();return m?Date.UTC(+m[3],+m[2]-1,+m[1]):null};
+function saiuDeNoronha(t){
+  const d0=dia(t);if(!RADAR||d0==null)return false;
+  let best=null,bd=1e9;
+  for(const v of RADAR){if(norm(v.embarcacao)!==norm(t.navio)||!v.saida_continente)continue;const p=v.saida_continente.slice(0,10).split('-').map(Number),df=(Date.UTC(p[0],p[1]-1,p[2])-d0)/864e5;if(df<-2||df>5)continue;if(Math.abs(df)<bd){bd=Math.abs(df);best=v}}
+  return !!best&&(best.situacao_viagem==='Completa'||(!!best.desatracacao&&new Date(best.desatracacao+':00-03:00')<new Date()));
+}
+const antiga=t=>t.situacao?t.situacao==='antiga':TRIPS.some(o=>o!==t&&o.navio===t.navio&&(dia(o)||0)>(dia(t)||0))||saiuDeNoronha(t);
+const atuais=()=>TRIPS.filter(t=>!antiga(t));
+let OLDOPEN=null;
 const L=b=>LAY[CACHE[b]?.layout]||LAY.alro;
 const multi=()=>ACT.length>1;
 const ACACHE={};
@@ -256,7 +282,7 @@ async function fetchAto(id){if(!(id in ACACHE)){try{const r=await fetch('viagens
 async function fetchTrip(id){if(!CACHE[id]){const enc=await getJSON('viagens/'+T(id).arquivo);const d=await decrypt(enc,PW);d.iter=enc.iter;CACHE[id]=d}return CACHE[id]}
 const un=(q,u)=>q+' '+(q===1?u:({'unidade':'unidades','volume':'volumes','pallet':'pallets','caixa':'caixas'}[u]||u));
 async function setTrips(ids){
-  ACT=ids.filter(T);if(!ACT.length)ACT=[TRIPS[0].id];
+  ACT=ids.filter(T);if(!ACT.length)ACT=[(atuais()[0]||TRIPS[0]).id];
   drawChips();M.innerHTML='<p class="empty">Abrindo…</p>';
   const [ds,as]=await Promise.all([Promise.all(ACT.map(fetchTrip)),Promise.all(ACT.map(fetchAto))]);
   ATO={};as.forEach((a,i)=>{if(a)ATO[ACT[i]]=a});
@@ -273,15 +299,20 @@ async function setTrips(ids){
   for(const c of CL){c.boats=[...new Set([...c.items.map(i=>i.b),...c.extras.map(e=>e.b),...c.regs.map(r=>r.b),...c.mans.map(m=>m.b)])];c.mv=c.mans.reduce((a,m)=>a+(m.vols||0),0);c.nloc=new Set([...c.items.map(i=>i.b+i.loc),...c.extras.map(e=>e.b+e.loc),...c.regs.map(r=>r.b+r.loc)]).size;c.np=new Set(c.items.map(i=>i.b+i.p)).size+c.extras.length;c.nf=c.regs.filter(r=>r.foto).length;c.nloc=c.nloc}
   const tv=CL.reduce((a,c)=>a+c.v,0);
   document.getElementById('meta').textContent=(ACT.length===1?`${T(ACT[0]).rota} · ${T(ACT[0]).data} · `:`${ACT.length} barcos juntos · `)+(()=>{const sf=new Set(EXT.filter(e=>e.pallet&&!PAL.some(p=>p.b===e.b&&p.p===e.pallet)).map(e=>e.b+e.pallet)).size;return `${PAL.length+sf} pallets${sf?` (${sf} sem folha)`:''}${tv?` · ${tv.toLocaleString('pt-BR')} volumes`:''} · ${CL.length} clientes`})()+(REG.length?` · ${REG.length} registros com foto`:'')+(MAN.length?` · ${MAN.length} manifestos`:'');
-  const h=ACT.join('+');if(location.hash.slice(1)!==h)history.replaceState(null,'','#'+h);
+  const h=ACT.length===1&&ACT[0]===atuais()[0]?.id?'':ACT.join('+');if(location.hash.slice(1)!==h)history.replaceState(null,'',h?'#'+h:location.pathname+location.search); // link sem viagem abre sempre na atual
   render();
 }
 let MULTI=false;
 const tn=id=>{const t=T(id);return `${t.navio} VG ${t.viagem.split('/')[0]}`};
 function drawChips(){
-  document.getElementById('tl').innerHTML=MULTI?'Juntando barcos <span>· toque para incluir ou tirar cada um</span>':'Barcos <span>· toque para ver só aquele barco</span>';
-  TB.innerHTML=TRIPS.map(t=>`<button data-t="${esc(t.id)}" aria-pressed="${ACT.includes(t.id)}">${MULTI?`<i class="ck">${ACT.includes(t.id)?'✓':''}</i>`:''}<b>${esc(t.navio)}</b> VG ${esc(t.viagem.split('/')[0])}<small>${esc(t.data)}</small></button>`).join('')
-   +(TRIPS.length>1?`<button class="join" data-join="1" aria-pressed="${MULTI}">${MULTI?'✕ Ver um barco só':'＋ Juntar barcos'}</button>`:'');
+  const A=atuais(),O=TRIPS.filter(antiga),vendo=O.filter(t=>ACT.includes(t.id));
+  const bt=t=>`<button data-t="${esc(t.id)}" aria-pressed="${ACT.includes(t.id)}"><span>${MULTI?`<i class="ck">${ACT.includes(t.id)?'✓':''}</i>`:''}<b>${esc(t.navio)}</b> VG ${esc(t.viagem.split('/')[0])}</span><small>${esc(t.data)}</small></button>`;
+  document.getElementById('tl').innerHTML=MULTI?'Juntando barcos <span>· toque para incluir ou tirar cada um</span>':A.length?'Viagens atuais <span>· toque para ver só aquele barco</span>':'Viagens atuais <span>· nenhum barco para descarregar agora</span>';
+  TB.innerHTML=A.map(bt).join('')+(TRIPS.length>1?`<button class="join" data-join="1" aria-pressed="${MULTI}">${MULTI?'✕ Ver um barco só':'＋ Juntar barcos'}</button>`:'');
+  const od=document.getElementById('old'),ob=document.getElementById('oldb'),ol=document.getElementById('oldl'),open=OLDOPEN??(vendo.length>0||!A.length);
+  od.hidden=!O.length;ob.setAttribute('aria-expanded',open);ob.innerHTML=`<i aria-hidden="true">▸</i> Viagens antigas (${O.length})`;ol.hidden=!open;ol.innerHTML=O.map(bt).join('');
+  const om=document.getElementById('oldmsg');om.hidden=!vendo.length;
+  om.innerHTML=vendo.length?`<b>Atenção: você está vendo ${vendo.length>1?'viagens antigas':'uma viagem antiga'}</b> (${vendo.map(t=>esc(tn(t.id))).join(' e ')}).${A.length?' <button type="button" data-atual="1">Ir para as atuais</button>':''}`:'';
   const mb=document.getElementById('multi');
   if(ACT.length>1){mb.hidden=false;mb.innerHTML=`<b>Atenção: somando ${ACT.length} barcos</b> — ${ACT.map(x=>esc(tn(x))).join(' + ')}. Os números abaixo são a soma de todos. <button data-single="1">Ver só o ${esc(tn(ACT[0]))}</button>`}
   else mb.hidden=true;
@@ -414,6 +445,9 @@ TB.onclick=e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.join){MULTI=!MULTI;if(!MULTI&&ACT.length>1){sel=null;setTrips([ACT[0]]).catch(fail)}else drawChips();return}
   const id=b.dataset.t;if(!MULTI){if(ACT.length===1&&ACT[0]===id)return;sel=null;setTrips([id]).catch(fail);return}
   let n=ACT.includes(id)?ACT.filter(x=>x!==id):[...ACT,id];if(!n.length)return;n=TRIPS.map(t=>t.id).filter(x=>n.includes(x));sel=null;setTrips(n).catch(fail)};
+document.getElementById('oldl').onclick=TB.onclick;
+document.getElementById('oldb').onclick=()=>{OLDOPEN=document.getElementById('oldb').getAttribute('aria-expanded')!=='true';drawChips()};
+document.getElementById('oldmsg').onclick=e=>{if(e.target.closest('[data-atual]')){MULTI=false;sel=null;OLDOPEN=false;setTrips([atuais()[0].id]).catch(fail)}};
 document.getElementById('multi').onclick=e=>{if(e.target.closest('[data-single]')){MULTI=false;sel=null;setTrips([ACT[0]]).catch(fail)}};
 Q.oninput=()=>{if(PW)render()};
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(PW&&h&&h!==ACT.join('+')){const ids=h.split('+');MULTI=ids.length>1;setTrips(ids).catch(fail)}});
@@ -422,8 +456,9 @@ M.addEventListener('click',e=>{const ev=e.target.closest('[data-ev]');if(ev){con
   const g=e.target.closest('[data-go]');if(g){sel=g.dataset.go;Q.value='';setView('cli');setTimeout(()=>document.getElementById('det')?.scrollIntoView(),0)}});
 const lock=document.getElementById('lock'),er=document.getElementById('er');
 function fail(e){M.innerHTML='<p class="empty">Não foi possível abrir. Atualize a página.</p>';console.error(e)}
-function defaultTrips(){const h=location.hash.slice(1).split('+').filter(T);if(h.length){MULTI=h.length>1;return h}return [TRIPS[0].id]}
+function defaultTrips(){const h=location.hash.slice(1).split('+').filter(T);if(h.length){MULTI=h.length>1;return h}return [(atuais()[0]||TRIPS[0]).id]}
 async function enter(pw,remember){
+  await Promise.race([RADAR_OK,new Promise(r=>setTimeout(r,1500))]);
   const ids=defaultTrips();
   await decrypt(await getJSON('viagens/'+T(ids[0]).arquivo),pw);
   PW=pw;ss.set('cg_pw',pw);if(remember)ls.set('cg_pw',pw);
