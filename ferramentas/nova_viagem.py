@@ -169,6 +169,8 @@ def main():
         layout='portovale' if 'PORTO' in n(o.navio) else 'ambipar';tmpf=tempfile.mkdtemp()
         regs=conferencia.registros(o.conferencia,tmpf)
         rel=conferencia.pallets_relacao(o.conferencia)
+        tab=conferencia.pallets_tabuleiro(o.conferencia) if layout=='ambipar' else {}
+        virt=set(re.findall(r'\d{4}',' '.join(re.findall(r'Virtual:\s*\(([^)]*)\)',txt(o.conferencia)))))
         pos={k:'sem' for k in pal if k in rel or pal[k].get('virtual')}
         extra=[]
     else:
@@ -199,8 +201,10 @@ def main():
                 for r2 in hit[1:]:
                     if r2.get('palreg')==k and r2['loc']!=r['loc']: avisos.append(f"Pallet {k} (sem folha) aparece em dois setores nas fotos: {r['setor']} e {r2['setor']}. Ficou no primeiro.")
                     if r2.get('palreg')==k: r2['pallets'].append(k);r2['c']=f'Pallet {k}'
+            elif k in tab:
+                extra.append({'loc':setor_loc(tab[k]),'pallet':k,'desc':'Pallet no desenho do convés, sem folha','cliente':None})
             else:
-                extra.append({'loc':'sem','pallet':k,'desc':'Pallet listado no mapa, sem folha','cliente':None})
+                extra.append({'loc':'sem','pallet':k,'desc':('Carga solta (pallet virtual)' if k in virt else 'Pallet')+' na lista do mapa, sem posição no desenho e sem folha','cliente':None})
     def nfs(s): return set(re.findall(r'\d{2,}',s or ''))
     built={}
     for k,v in pal.items():
@@ -238,7 +242,7 @@ def main():
             locs=[x['loc'] for x in cl if 'loc' in x]
             if locs: pos[k]=max(set(locs),key=locs.count)
         # pallet citado pelo número no desenho das camadas do convés
-        for k,st in conferencia.pallets_desenho(o.conferencia).items():
+        for k,st in (tab or conferencia.pallets_desenho(o.conferencia)).items():
             if pos.get(k)=='sem' and not pal[k].get('virtual'): pos[k]=setor_loc(st)
         # fotos de pallet inteiro: o pallet e todos os clientes dele ficam no setor da foto
         visto={}

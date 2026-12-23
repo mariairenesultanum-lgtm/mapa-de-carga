@@ -17,6 +17,25 @@ def pallets_desenho(pdf):
     """Pallets citados pelo número nas tabelas do desenho por camada ('5723  Convés  2º  Col. ...')."""
     t=subprocess.run(['pdftotext','-layout',pdf,'-'],capture_output=True,text=True).stdout
     return {a:b.strip() for a,b in re.findall(r'^\s*(\d{4})\s{2,}(\S.*?)\s{2,}\dº\s+Col\.',t,re.M)}
+def pallets_tabuleiro(pdf):
+    """Relatório novo do Ambipar: páginas 'NÍVEL n' com um tabuleiro de 20 x 8 quadrados sobre o convés inteiro (popa à esquerda, lado esquerdo em cima).
+    A coluna 'Setor' dessas páginas vem sempre 'Convés 1' e não serve; a posição sai de onde o número do pallet está no tabuleiro.
+    Os limites das posições são os do desenho do convés (as de vante, junto ao castelo, são mais compridas)."""
+    import fitz
+    LIM=[74/384,143/384,212/384,280/384]   # medidas do desenho: junto ao casario | meio-ré | meio | meio-vante | junto ao castelo
+    out={}
+    doc=_DOC.setdefault(pdf,fitz.open(pdf))
+    for pg in doc:
+        if not re.search(r'^NÍVEL \d',pg.get_text(),re.M): continue
+        q=[x['rect'] for x in pg.get_drawings() if x['rect'].width>400 and 150<x['rect'].height<300]
+        if not q: continue
+        q=q[0]
+        for w in pg.get_text('words'):
+            cx,cy=(w[0]+w[2])/2,(w[1]+w[3])/2
+            if not re.fullmatch(r'\d{4}',w[4]) or not (q.x0<cx<q.x1 and q.y0<cy<q.y1): continue
+            sec=sum((cx-q.x0)/q.width>l for l in LIM)
+            out[w[4]]=f'Convés {2*sec+(1 if (cy-q.y0)/q.height<.5 else 2)}'
+    return out
 def _caixas(pdf,pg):
     """Uma caixa por registro: da linha 'Registro N' anterior (na mesma coluna) até a deste registro.
     Serve para o relatório antigo (4 quadrantes fixos) e o novo (cartões mais altos)."""
@@ -73,7 +92,7 @@ def registros(pdf,fotos_dir):
             m=re.search(r'Registro (\d+) · ([A-ZÇÃÉ]+)',body)
             if not m: continue
             lines=[l.strip() for l in body[:m.start()].split('\n') if l.strip()]
-            i=next(k for k,l in enumerate(lines) if l.startswith('Nota fiscal') or l.startswith('Tipo'))
+            i=next(k for k,l in enumerate(lines) if re.match(r'(Nota fiscal|Tipo|Manifesto|Nível|Condição|Setor)\b.*:',l))  # relatório novo pode vir sem nota fiscal e tipo
             d={'reg':int(m.group(1)),'status':m.group(2).title(),'cliente':lines[i-1],'obs':'','nf':'','tipo':'','qtd':None,'unid':'','cond':'','setor':setor_pg,'nivel':'','pallets_obs':[]}
             for l in lines[i:]:
                 if l.startswith('Nota fiscal:'): d['nf']=l.split(':',1)[1].strip()
