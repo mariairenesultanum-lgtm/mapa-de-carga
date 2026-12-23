@@ -148,7 +148,7 @@ def main():
     a.add_argument('--navio',required=True);a.add_argument('--viagem',required=True);a.add_argument('--data',required=True)
     a.add_argument('--rota',default='Natal x Fernando de Noronha');a.add_argument('--mapa',help='mapa de carga por posição (formato ALRO)');a.add_argument('--conferencia',help='mapa de carga com registro fotográfico e conferência (formato Ambipar)')
     a.add_argument('--pallets',nargs='+',default=[]);a.add_argument('--pallets-json',help='folhas transcritas (JSON) quando o PDF é escaneado');a.add_argument('--mapa-txt',help='texto do mapa já revisado');a.add_argument('--manifestos',help='pasta com os PDFs dos manifestos');a.add_argument('--site',required=True);a.add_argument('--senha',required=True)
-    a.add_argument('--chegada',required=True,help='data de chegada no porto, AAAA-MM-DD (barcos com a mesma data abrem juntos)');a.add_argument('--nota',action='append',default=[]);a.add_argument('--json-saida')
+    a.add_argument('--chegada',required=True,help='data de chegada no porto, AAAA-MM-DD (barcos com a mesma data abrem juntos)');a.add_argument('--nota',action='append',default=[]);a.add_argument('--json-saida');a.add_argument('--incluir-fora',action='store_true',help='pallets com folha que não estão no mapa entram como local a confirmar');a.add_argument('--extras-json',help='cargas sem número anotadas na conferência: [{setor,desc,cliente}]')
     o=a.parse_args()
     global R
     R=[tuple(x) for x in decrypt(json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'clientes.json'))),o.senha)]
@@ -169,9 +169,15 @@ def main():
         layout='portovale' if 'PORTO' in n(o.navio) else 'ambipar';tmpf=tempfile.mkdtemp()
         regs=conferencia.registros(o.conferencia,tmpf)
         rel=conferencia.pallets_relacao(o.conferencia)
-        tab=conferencia.pallets_tabuleiro(o.conferencia) if layout=='ambipar' else {}
+        tab=conferencia.pallets_tabuleiro(o.conferencia,layout)
+        td=conferencia.pallets_total(o.conferencia)
+        if td and len(rel)<td: rel+=[k for k in list(pal)+list(tab) if k not in rel]   # relação cortada no fim da página: vale o que está nas folhas e no desenho
+        # pallets citados pelo número na anotação do registro (ex.: Porão 3: "5857, 5849, ...")
+        for r in regs:
+            for k in re.findall(r'\b\d{4}\b',r.get('obs') or ''):
+                if (k in pal or k in rel) and k not in tab: tab[k]=r['setor']
         virt=set(re.findall(r'\d{4}',' '.join(re.findall(r'Virtual:\s*\(([^)]*)\)',txt(o.conferencia)))))
-        pos={k:'sem' for k in pal if k in rel or pal[k].get('virtual')}
+        pos={k:'sem' for k in pal if k in rel or pal[k].get('virtual') or o.incluir_fora}
         extra=[]
     else:
         pos,extra=parse_mapa(open(o.mapa_txt).read() if o.mapa_txt else txt(o.mapa),pal)
@@ -205,6 +211,8 @@ def main():
                 extra.append({'loc':setor_loc(tab[k]),'pallet':k,'desc':'Pallet no desenho do convés, sem folha','cliente':None})
             else:
                 extra.append({'loc':'sem','pallet':k,'desc':('Carga solta (pallet virtual)' if k in virt else 'Pallet')+' na lista do mapa, sem posição no desenho e sem folha','cliente':None})
+    if o.extras_json:
+        for e in json.load(open(o.extras_json)): extra.append({'loc':setor_loc(e['setor']),'pallet':e.get('pallet'),'desc':e['desc'],'cliente':canon(e['cliente'],set()) if e.get('cliente') else None,**({'folha':True} if e.get('pallet') else {'solta':True})})
     def nfs(s): return set(re.findall(r'\d{2,}',s or ''))
     built={}
     for k,v in pal.items():
@@ -232,9 +240,13 @@ def main():
         # sem NF numérica (declaração, pedido): mesmo cliente dentro de pallet de carga solta (virtual)
         for r in regs:
             if r['pallets']: continue
-            cand=[(k,x) for k,cl in built.items() if k in pos and pal[k].get('virtual') and not re.search('CONGELAD|RESFRIAD',n(pal[k]['produtos'])) for x in cl if x['c']==r['c'] and 'regs' not in x]
+            cand=[(k,x) for k,cl in built.items() if k in pos and k not in tab and pal[k].get('virtual') and not re.search('CONGELAD|RESFRIAD',n(pal[k]['produtos'])) for x in cl if x['c']==r['c'] and 'regs' not in x]
             if nfs(r['nf']): cand=[kx for kx in cand if kx[1]['v']==r.get('qtd')]  # tem NF e ela não bate: só liga se a quantidade for igual
             if len(cand)>1: cand=[kx for kx in cand if kx[1]['v']==r.get('qtd')] or cand[:1]
+            # relatório sem NF nem quantidade: só liga se o cliente tem uma linha só de carga solta e todas as fotos dele estão no mesmo lugar
+            if not nfs(r['nf']) and r.get('qtd') is None:
+                todas=[x for k,cl in built.items() if k in pos and k not in tab and pal[k].get('virtual') for x in cl if x['c']==r['c']]
+                if len(todas)>1 or len({q['loc'] for q in regs if q['c']==r['c']})>1: cand=[]
             for k,x in cand:
                 x['loc']=r['loc'];x.setdefault('regs',[]).append(r['reg']);r['pallets'].append(k)
         for k,cl in built.items():
@@ -243,7 +255,7 @@ def main():
             if locs: pos[k]=max(set(locs),key=locs.count)
         # pallet citado pelo número no desenho das camadas do convés
         for k,st in (tab or conferencia.pallets_desenho(o.conferencia)).items():
-            if pos.get(k)=='sem' and not pal[k].get('virtual'): pos[k]=setor_loc(st)
+            if pos.get(k)=='sem' and (k in tab or not pal[k].get('virtual')): pos[k]=setor_loc(st)
         # fotos de pallet inteiro: o pallet e todos os clientes dele ficam no setor da foto
         visto={}
         for r in regs:
@@ -292,7 +304,9 @@ def main():
             u=set();c=canon(x['tomador'],u)
             if u and x['fantasia']:
                 u2=set();c2=canon(x['fantasia'],u2)
-                if not u2: c=c2
+                nk=re.sub(r'[^A-Z0-9]','',n(x['tomador']))
+                tem=any(len(k2)>=12 and nk.startswith(k2) for k2 in (re.sub(r'[^A-Z0-9]','',n(y['c'])) for p_ in data['pallets'] for y in p_['cl']))   # tomador tem folha no próprio nome: não troca pela fantasia
+                if not u2 and not tem: c=c2
             b=open(x['arquivo'],'rb').read();salt,iv=os.urandom(16),os.urandom(12)
             key=PBKDF2HMAC(algorithm=hashes.SHA256(),length=32,salt=salt,iterations=ITER).derive(o.senha.encode())
             fn=f"m{x['num']}.bin";open(os.path.join(md,fn),'wb').write(salt+iv+AESGCM(key).encrypt(iv,b,None))

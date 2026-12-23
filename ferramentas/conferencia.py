@@ -17,7 +17,10 @@ def pallets_desenho(pdf):
     """Pallets citados pelo número nas tabelas do desenho por camada ('5723  Convés  2º  Col. ...')."""
     t=subprocess.run(['pdftotext','-layout',pdf,'-'],capture_output=True,text=True).stdout
     return {a:b.strip() for a,b in re.findall(r'^\s*(\d{4})\s{2,}(\S.*?)\s{2,}\dº\s+Col\.',t,re.M)}
-def pallets_tabuleiro(pdf):
+def pallets_total(pdf):
+    """Total declarado na relação de pallets (a lista pode vir cortada no fim da página)."""
+    m=re.search(r'Relação de pallets\s*—\s*total:\s*(\d+)',_t(pdf,2));return int(m.group(1)) if m else None
+def pallets_tabuleiro(pdf,layout='ambipar'):
     """Relatório novo do Ambipar: páginas 'NÍVEL n' com um tabuleiro de 20 x 8 quadrados sobre o convés inteiro (popa à esquerda, lado esquerdo em cima).
     A coluna 'Setor' dessas páginas vem sempre 'Convés 1' e não serve; a posição sai de onde o número do pallet está no tabuleiro.
     Os limites das posições são os do desenho do convés (as de vante, junto ao castelo, são mais compridas)."""
@@ -27,12 +30,13 @@ def pallets_tabuleiro(pdf):
     doc=_DOC.setdefault(pdf,fitz.open(pdf))
     for pg in doc:
         if not re.search(r'^NÍVEL \d',pg.get_text(),re.M): continue
-        q=[x['rect'] for x in pg.get_drawings() if x['rect'].width>400 and 150<x['rect'].height<300]
+        q=[x['rect'] for x in pg.get_drawings() if x['rect'].width>400 and 80<x['rect'].height<300]
         if not q: continue
         q=q[0]
         for w in pg.get_text('words'):
             cx,cy=(w[0]+w[2])/2,(w[1]+w[3])/2
             if not re.fullmatch(r'\d{4}',w[4]) or not (q.x0<cx<q.x1 and q.y0<cy<q.y1): continue
+            if layout=='portovale': out[w[4]]='Convés';continue   # Porto Vale: o tabuleiro (25 x 5) é o convés inteiro, sem divisões
             sec=sum((cx-q.x0)/q.width>l for l in LIM)
             out[w[4]]=f'Convés {2*sec+(1 if (cy-q.y0)/q.height<.5 else 2)}'
     return out
